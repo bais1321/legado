@@ -3,12 +3,12 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-aut
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyD2RtVGoVOe7vJzWYa4uDMT686DmQ17c74",
-  authDomain: "camino-c4b19.firebaseapp.com",
-  projectId: "camino-c4b19",
-  storageBucket: "camino-c4b19.firebasestorage.app",
-  messagingSenderId: "902103592340",
-  appId: "1:902103592340:web:5d9f57a7771335120a7381"
+  apiKey: "AIzaSyA21GQBrHJOmIe6qujfvLO8ekKKVnkFSzA",
+  authDomain: "legado-e7a79.firebaseapp.com",
+  projectId: "legado-e7a79",
+  storageBucket: "legado-e7a79.firebasestorage.app",
+  messagingSenderId: "1009850452679",
+  appId: "1:1009850452679:web:0b3980d4c8dd3dc9ad4ce2"
 };
 
 export const ADMIN_EMAIL = "baisiquic@gmail.com"; // admin general
