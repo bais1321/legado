@@ -117,11 +117,12 @@ V.persona = id => {
     ${yo().admin ? `<a class="boton claro" href="#/editar/${id}">✏️ Editar datos</a>` : ''}</div></div>
   ${p.deshacer ? `<div class="carta"><div class="menor">Último cambio: ${esc(p.deshacer.que)}</div><div class="acciones"><button class="claro" data-accion="deshacer" data-id="${id}">↩ Deshacer</button></div></div>` : ''}
   <h2>Generaciones en FamilySearch</h2>
-  ${g.map((n, i) => `<div class="carta"><div class="fila"><div class="crece nombre">${i + 1}. ${i ? L.GEN[i] : 'La persona'}</div>
-    <span class="chip ${n >= L.MAX[i] ? 'verde' : n ? 'azul' : ''}">${n >= L.MAX[i] ? 'Completa' : n ? 'En proceso' : 'Pendiente'}</span></div>
-    <div class="contador"><button class="claro" data-gen="${i}" data-paso="-1" ${n ? '' : 'disabled'} aria-label="Restar">−</button>
-    <output>${n} de ${L.MAX[i]}</output><button class="claro" data-gen="${i}" data-paso="1" ${n < L.MAX[i] ? '' : 'disabled'} aria-label="Sumar">+</button>
-    <button class="claro" style="width:auto;padding:0 10px" data-gen="${i}" data-paso="todo" ${n < L.MAX[i] ? '' : 'disabled'}>Todas</button></div></div>`).join('')}
+  <p class="menor">Toca un número para marcarlo y luego presiona “Guardar avance”.</p>
+  ${g.map((n, i) => `<div class="carta gen ${n >= L.MAX[i] ? 'ok' : n ? 'proc' : ''}"><div class="fila"><div class="crece nombre">${i + 1}. ${i ? L.GEN[i] : 'La persona'}</div>
+    <span class="chip ${n >= L.MAX[i] ? 'verde' : n ? 'amarillo' : ''}">${n >= L.MAX[i] ? '✅ Lista' : n ? '🟡 En proceso' : '⏳ Pendiente'}</span></div>
+    <div class="puntos">${Array.from({ length: L.MAX[i] }, (_, k) => `<button class="punto ${k < n ? 'si' : ''}" data-gen="${i}" data-valor="${k < n ? k : k + 1}" aria-pressed="${k < n}" aria-label="${L.GEN[i]} ${k + 1}">${k < n ? '✓' : k + 1}</button>`).join('')}</div>
+    <div class="menor">${n} de ${L.MAX[i]}</div>
+    <div class="acciones"><button class="claro" data-gen="${i}" data-valor="${n >= L.MAX[i] ? 0 : L.MAX[i]}">${n >= L.MAX[i] ? '↩ Desmarcar generación' : '✓ Marcar toda lista'}</button></div></div>`).join('')}
   <div class="acciones"><button data-accion="guardarAvance" data-id="${id}" ${cambios ? '' : 'disabled'}>Guardar avance</button></div>
   <h2>Meta</h2><div class="carta">
   ${p.meta ? `<p>Completar la generación ${p.meta.gen} antes del <b>${L.fecha(p.meta.fecha)}</b><br><span class="chip ${a.color}">${a.texto}</span></p><div class="acciones"><button class="peligro" data-accion="quitarMeta" data-id="${id}">Quitar meta</button></div>` : '<p class="menor">No tiene una meta activa.</p>'}
@@ -469,7 +470,7 @@ document.addEventListener('click', e => {
   if (d.filtro) { ui.filtro = d.filtro; return pintar(); }
   if (d.gen !== undefined) {
     const i = Number(d.gen), g = ui.borrador.gens;
-    g[i] = d.paso === 'todo' ? L.MAX[i] : Math.max(0, Math.min(L.MAX[i], g[i] + Number(d.paso)));
+    g[i] = Math.max(0, Math.min(L.MAX[i], Number(d.valor)));
     return pintar();
   }
   // WhatsApp: se abre el enlace y se anota el contacto

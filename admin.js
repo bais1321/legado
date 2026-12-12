@@ -273,7 +273,7 @@ const acciones = {
     if (!tels) return;
     await updateDoc(doc(db, "users", uid(), "pasos", String(n)), { ministrantesTel: tels }); toast("WhatsApp guardados");
   },
-  arbGen: (n, ds) => guardaArbol(n, (a) => { const i = +ds.i; a.gens[i] = Math.max(0, Math.min(MAX[i], a.gens[i] + +ds.d)); }),
+  arbGen: (n, ds) => guardaArbol(n, (a) => { const i = +ds.i; a.gens[i] = Math.max(0, Math.min(MAX[i], +ds.v)); }),
   arbMeta: (n) => { const gen = +document.getElementById("arbG").value, s = +document.getElementById("arbS").value; return guardaArbol(n, (a) => (a.meta = { gen, fecha: hoy(new Date(Date.now() + s * 7 * 864e5)) })); },
   arbSinMeta: (n) => guardaArbol(n, (a) => (a.meta = null)),
   arbNota: (n) => { const t = document.getElementById("arbN").value.trim(); if (t) return guardaArbol(n, (a) => a.notas.push({ f: hoy(), t, a: quien() })); },

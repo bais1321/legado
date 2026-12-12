@@ -10,11 +10,23 @@ export const estado = (p) => (completo(p) ? "cumplio" : p.gens.some(Boolean) ? "
 export const nombreDe = (p) => p.nombre;
 const f = (s) => s.slice(0, 10).split("-").reverse().join("/");
 
+const estadoGen = (x, max) => x >= max ? ["ok", "✅ Lista"] : x ? ["proc", "🟡 En proceso"] : ["pend", "⏳ Pendiente"];
+
 export function arbolHtml(a, n, admin) {
   const g = gensDe(a), m = a?.meta, pct = Math.round((g.reduce((s, x, i) => s + x / MAX[i], 0) / 3) * 100);
   const d = (act) => `data-a="${act}" data-n="${n}"`;
-  let h = `<div class="card arbol"><b>🌳 Mi árbol · ${pct}%</b><div class="bar"><i style="width:${pct}%"></i></div>` +
-    g.map((x, i) => `<div class="dato"><span>${i + 1}. ${GEN[i]}</span><b>${admin ? `<button class="btn sec sm" ${d("arbGen")} data-i="${i}" data-d="-1">−</button> ` : ""}${x} de ${MAX[i]}${admin ? ` <button class="btn sec sm" ${d("arbGen")} data-i="${i}" data-d="1">+</button>` : ""}</b></div>`).join("");
+  const nombres = [admin ? "La persona" : "Tú", "Padres", "Abuelos"];
+  const listas = g.filter((x, i) => x >= MAX[i]).length;
+  let h = `<div class="card arbol"><b>🌳 ${admin ? "Árbol genealógico" : "Mi árbol"} · ${pct}%</b><div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${listas} de 3 generaciones listas${admin ? " · Toca un número para marcarlo. Se guarda solo." : ""}</div>` +
+    g.map((x, i) => {
+      const [clase, texto] = estadoGen(x, MAX[i]);
+      const puntos = Array.from({ length: MAX[i] }, (_, k) => {
+        const si = k < x, dentro = si ? "✓" : k + 1;
+        return admin ? `<button class="punto${si ? " si" : ""}" ${d("arbGen")} data-i="${i}" data-v="${si ? k : k + 1}" aria-pressed="${si}" aria-label="${nombres[i]} ${k + 1}">${dentro}</button>` : `<span class="punto${si ? " si" : ""}">${dentro}</span>`;
+      }).join("");
+      return `<div class="gen ${clase}"><div class="gen-t"><span><small>Generación ${i + 1}</small>${nombres[i]}</span><em>${texto}</em></div><div class="puntos">${puntos}</div><div class="hint">${x} de ${MAX[i]}</div>` +
+        (admin ? `<button class="btn sec sm" ${d("arbGen")} data-i="${i}" data-v="${x >= MAX[i] ? 0 : MAX[i]}">${x >= MAX[i] ? "↩ Desmarcar generación" : "✓ Marcar toda lista"}</button>` : "") + "</div>";
+    }).join("");
   h += m ? `<div class="aviso">🎯 Completar la generación ${m.gen} antes del <b>${f(m.fecha)}</b>${g[m.gen - 1] >= MAX[m.gen - 1] ? " · ✅ Cumplida" : m.fecha < hoy() ? " · ⚠️ Vencida" : ""}</div>` : '<div class="hint">Sin meta activa.</div>';
   if (admin) h += `<label>Nueva meta</label><select id="arbG">${GEN.map((t, i) => `<option value="${i + 1}">${i + 1}. ${t}</option>`).join("")}</select>
     <select id="arbS">${[1, 2, 3, 4].map((s) => `<option value="${s}">${s} semana(s)</option>`).join("")}</select>
