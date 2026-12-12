@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logueado() { return request.auth != null; }
+    function conCorreo() { return logueado() && request.auth.token.email_verified == true; }
+    function correo() { return request.auth.token.email.lower(); }
+    function esGeneral() { return conCorreo() && correo() == 'baisiquic@gmail.com'; }
+    function esAdmin() { return esGeneral() || (logueado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
+    function esConsultor() {
+      return conCorreo() && exists(/databases/$(database)/documents/usuarios/$(correo()))
+        && get(/databases/$(database)/documents/usuarios/$(correo())).data.activo == true;
+    }
+
+    match /cuentas/{uid} {
+      allow read: if logueado() && (request.auth.uid == uid || esGeneral());
+      allow create: if logueado() && request.auth.uid == uid && request.resource.data.tipo == 'pendiente'
+                    && request.resource.data.email == correo();
+      allow update, delete: if esGeneral();
+    }
+    match /admins/{id} {
+      allow read: if logueado() && (request.auth.uid == id || esAdmin());
+      allow create, update: if esGeneral() && request.resource.data.rol == 'limitado';
+      allow delete: if esGeneral();
+    }
+    match /usuarios/{email} {
+      allow read: if esGeneral() || (conCorreo() && email == correo());
+      allow write: if esGeneral();
+    }
+    match /personas/{id} {
+      allow read: if esGeneral() || (esConsultor() && resource.data.consultor == correo() && resource.data.activo == true);
+      allow create: if esGeneral();
+      allow update: if esGeneral()
+        || (esConsultor() && resource.data.consultor == correo() && resource.data.activo == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+              ['gens', 'meta', 'historial', 'ultimo', 'mes', 'metasCumplidas', 'metasTarde', 'metasVencidas', 'deshacer']));
+      allow delete: if false;
+    }
+
+    function paso(uid, n) { return /databases/$(database)/documents/users/$(uid)/pasos/$(n); }
+    function paso1Abierto(uid) {
+      return exists(paso(uid, '1')) && get(paso(uid, '1')).data.verificado == true && get(paso(uid, '1')).data.get('llenado', false) == false;
+    }
+    // Ministrantes: hombre = paso 7, mujer = paso 6
+    function sexo(uid) { return get(/databases/$(database)/documents/users/$(uid)).data.sexo; }
+    function minisAbierto(uid, n) {
+      return n == (sexo(uid) == 'hombre' ? '7' : '6')
+        && exists(paso(uid, sexo(uid) == 'hombre' ? '6' : '5'))
+        && get(paso(uid, sexo(uid) == 'hombre' ? '6' : '5')).data.get('verificado', false) == true;
+    }
+    function datosMinisOk() {
+      let d = request.resource.data.get('datos', null);
+      return d != null && d.keys().hasOnly(['min1', 'min2', 'min3']) && d.keys().hasAll(['min1', 'min2'])
+        && d.min1 is string && d.min1.size() > 0 && d.min1.size() <= 100
+        && d.min2 is string && d.min2.size() > 0 && d.min2.size() <= 100
+        && (!('min3' in d) || (d.min3 is string && d.min3.size() <= 100));
+    }
+    function solicitudValida() {
+      let s = request.resource.data.get('solicitud', null);
+      return s != null && s.keys().hasOnly(['paso', 'tipo', 'en']) && s.keys().hasAll(['paso', 'tipo', 'en'])
+        && s.paso is int && s.paso >= 1 && s.paso <= 13 && s.tipo in ['verificacion', 'ministrantes'] && s.en == request.time;
+    }
+    function ayudaNuevaValida() {
+      let a = request.resource.data.get('ayuda', null);
+      return a != null && !('ayuda' in resource.data) && a.keys().hasOnly(['paso', 'texto', 'en'])
+        && a.paso is int && a.paso >= 1 && a.paso <= 13 && a.texto is string && a.texto.size() <= 200 && a.en == request.time;
+    }
+    function ayudaAdminOk() {
+      let antes = resource.data.get('ayuda', null);
+      let despues = request.resource.data.get('ayuda', null);
+      return antes != null && (
+        (despues == null && antes.get('atiende', null) != null && antes.atiende.por == request.auth.uid)
+        || (despues != null && despues.keys().hasOnly(['paso', 'texto', 'en', 'atiende']) && despues.paso == antes.paso
+            && despues.get('texto', '') == antes.get('texto', '') && despues.en == antes.en
+            && !('atiende' in antes) && despues.atiende.por == request.auth.uid));
+    }
+    function participanteEditaPerfil(uid) {
+      let k = request.resource.data.diff(resource.data).affectedKeys();
+      return logueado() && request.auth.uid == uid && ((k.hasOnly(['bautismo']) && paso1Abierto(uid))
+        || (k.hasOnly(['solicitud']) && solicitudValida()) || (k.hasOnly(['ayuda']) && ayudaNuevaValida()));
+    }
+    function adminLimitadoEditaPerfil() {
+      let k = request.resource.data.diff(resource.data).affectedKeys();
+      return esAdmin() && k.hasOnly(['avance', 'ultimoAvance', 'msgPend', 'solicitud', 'ayuda'])
+        && (!k.hasAny(['solicitud']) || request.resource.data.get('solicitud', null) == null)
+        && (!k.hasAny(['ayuda']) || ayudaAdminOk());
+    }
+
+    match /users/{uid} {
+      allow read: if logueado() && (request.auth.uid == uid || esAdmin());
+      allow create: if logueado() && request.auth.uid == uid && !('avance' in request.resource.data)
+        && request.resource.data.email.lower() == correo()
+        && get(/databases/$(database)/documents/cuentas/$(uid)).data.tipo == 'converso';
+      allow update: if participanteEditaPerfil(uid) || esGeneral() || adminLimitadoEditaPerfil();
+      allow delete: if esGeneral();
+      match /pasos/{n} {
+        allow read: if logueado() && (request.auth.uid == uid || esAdmin());
+        allow update: if logueado() && request.auth.uid == uid && resource.data.verificado == true
+          && resource.data.get('llenado', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['datos', 'llenado']);
+        allow create: if logueado() && request.auth.uid == uid && minisAbierto(uid, n)
+          && request.resource.data.keys().hasOnly(['datos', 'llenado']) && request.resource.data.llenado == true && datosMinisOk();
+        allow update: if logueado() && request.auth.uid == uid && minisAbierto(uid, n)
+          && resource.data.get('verificado', false) == false && resource.data.get('llenado', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['datos', 'llenado'])
+          && request.resource.data.llenado == true && datosMinisOk();
+        allow create, update: if esGeneral() || (esAdmin() && (resource == null
+          ? !('datos' in request.resource.data)
+          : request.resource.data.get('datos', null) == resource.data.get('datos', null)));
+        allow delete: if esGeneral();
+      }
+    }
+    match /{path=**}/pasos/{n} { allow read: if esGeneral(); }
+    match /historial/{id} {
+      allow read: if esGeneral();
+      allow create: if esAdmin() && request.resource.data.por == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
