@@ -24,8 +24,8 @@ export function anillo(partes, centro, etiqueta) {
     return a;
   }).join('');
   return `<div class="anillo"><svg viewBox="0 0 42 42" role="img" aria-label="${partes.map(([t, n]) => `${t}: ${n}`).join(', ')}">
-    <circle cx="21" cy="21" r="15.915" fill="none" stroke="#47424a" stroke-width="5"/>${arcos}
-    <text x="21" y="21.5" text-anchor="middle" fill="#f6f2f3" font-size="7.5" font-weight="800">${centro}</text>
+    <circle cx="21" cy="21" r="15.915" fill="none" stroke="#8884" stroke-width="5"/>${arcos}
+    <text x="21" y="21.5" text-anchor="middle" fill="currentColor" font-size="7.5" font-weight="800">${centro}</text>
     <text x="21" y="26.5" text-anchor="middle" fill="#a89da1" font-size="3.2">${etiqueta}</text></svg>
     <div>${partes.map(([t, n, c]) => `<div class="leyenda"><i style="background:${c}"></i>${t} <b>${n}</b></div>`).join('')}</div></div>`;
 }

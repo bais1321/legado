@@ -117,18 +117,20 @@ V.persona = id => {
     ${yo().admin ? `<a class="boton claro" href="#/editar/${id}">✏️ Editar datos</a>` : ''}</div></div>
   ${p.deshacer ? `<div class="carta"><div class="menor">Último cambio: ${esc(p.deshacer.que)}</div><div class="acciones"><button class="claro" data-accion="deshacer" data-id="${id}">↩ Deshacer</button></div></div>` : ''}
   <h2>Generaciones en FamilySearch</h2>
-  <p class="menor">Toca un número para marcarlo y luego presiona “Guardar avance”.</p>
-  ${g.map((n, i) => `<div class="carta gen ${n >= L.MAX[i] ? 'ok' : n ? 'proc' : ''}"><div class="fila"><div class="crece nombre">${i + 1}. ${i ? L.GEN[i] : 'La persona'}</div>
-    <span class="chip ${n >= L.MAX[i] ? 'verde' : n ? 'amarillo' : ''}">${n >= L.MAX[i] ? '✅ Lista' : n ? '🟡 En proceso' : '⏳ Pendiente'}</span></div>
-    <div class="puntos">${Array.from({ length: L.MAX[i] }, (_, k) => `<button class="punto ${k < n ? 'si' : ''}" data-gen="${i}" data-valor="${k < n ? k : k + 1}" aria-pressed="${k < n}" aria-label="${L.GEN[i]} ${k + 1}">${k < n ? '✓' : k + 1}</button>`).join('')}</div>
-    <div class="menor">${n} de ${L.MAX[i]}</div>
-    <div class="acciones"><button class="claro" data-gen="${i}" data-valor="${n >= L.MAX[i] ? 0 : L.MAX[i]}">${n >= L.MAX[i] ? '↩ Desmarcar generación' : '✓ Marcar toda lista'}</button></div></div>`).join('')}
+  ${g.map((n, i) => `<div class="carta"><div class="fila"><div class="crece nombre">${i + 1}. ${i ? L.GEN[i] : 'La persona'}</div>
+    <span class="chip ${n >= L.MAX[i] ? 'verde' : n ? 'azul' : ''}">${n >= L.MAX[i] ? 'Completa' : n ? 'En proceso' : 'Pendiente'}</span></div>
+    <div class="contador"><button class="claro" data-gen="${i}" data-paso="-1" ${n ? '' : 'disabled'} aria-label="Restar">−</button>
+    <output>${n} de ${L.MAX[i]}</output><button class="claro" data-gen="${i}" data-paso="1" ${n < L.MAX[i] ? '' : 'disabled'} aria-label="Sumar">+</button>
+    <button class="claro" style="width:auto;padding:0 10px" data-gen="${i}" data-paso="todo" ${n < L.MAX[i] ? '' : 'disabled'}>Todas</button></div></div>`).join('')}
   <div class="acciones"><button data-accion="guardarAvance" data-id="${id}" ${cambios ? '' : 'disabled'}>Guardar avance</button></div>
   <h2>Meta</h2><div class="carta">
-  ${p.meta ? `<p>Completar la generación ${p.meta.gen} antes del <b>${L.fecha(p.meta.fecha)}</b><br><span class="chip ${a.color}">${a.texto}</span></p><div class="acciones"><button class="peligro" data-accion="quitarMeta" data-id="${id}">Quitar meta</button></div>` : '<p class="menor">No tiene una meta activa.</p>'}
-  ${pendientes.length ? `<label for="metaGen">Generación</label><select id="metaGen">${pendientes.map(n => `<option value="${n}">${n}. ${n > 1 ? L.GEN[n - 1] : 'La persona'}</option>`).join('')}</select>
-    <label for="metaSem">Plazo</label><select id="metaSem">${[1, 2, 3, 4].map(n => `<option value="${n}">${n} semana${n > 1 ? 's' : ''}</option>`).join('')}</select>
-    <div class="acciones"><button data-accion="ponerMeta" data-id="${id}">${p.meta ? 'Poner nueva meta' : 'Poner meta'}</button></div>` : '<p>🎉 ¡Completó las 5 generaciones!</p>'}</div>
+  ${p.meta ? `<p class="nombre">✓ ${p.meta.gen > 1 ? L.GEN[p.meta.gen - 1] : 'La persona'} antes del ${L.fecha(p.meta.fecha)}</p><p><span class="chip ${a.color}">${a.texto}</span></p>
+    <div class="acciones">${linkWA(p, 'Avisar por WhatsApp', '')}${p.deshacer ? `<button class="claro" data-accion="deshacer" data-id="${id}">↩ Deshacer</button>` : ''}</div>` : ''}
+  ${pendientes.length ? `${p.meta ? '<details><summary>Cambiar meta</summary>' : ''}
+    <p class="menor">Siguiente meta: toca en cuánto tiempo</p>
+    <div class="plazos">${[1, 2, 3, 4].map(n => `<button class="claro" data-accion="ponerMeta" data-id="${id}" data-sem="${n}"><b>${n}</b> sem</button>`).join('')}</div>
+    <details><summary>Cambiar generación</summary><select id="metaGen">${pendientes.map(n => `<option value="${n}">${n}. ${n > 1 ? L.GEN[n - 1] : 'La persona'}</option>`).join('')}</select></details>
+    ${p.meta ? `<button class="peligro" data-accion="quitarMeta" data-id="${id}">Quitar meta</button></details>` : ''}` : '<p>🎉 ¡Completó las 5 generaciones!</p>'}</div>
   <h2>Notas e historial</h2><div class="carta"><textarea id="textoNota" maxlength="500" placeholder="Ej.: Lo visité, necesita ayuda con sus bisabuelos"></textarea>
     <div class="acciones"><button class="claro" data-accion="guardarNota" data-id="${id}">Agregar nota</button></div>
     <ul class="historial">${[...p.historial].sort((x, y) => y.f.localeCompare(x.f)).map(h => `<li>${esc(h.t)}<div class="menor">${L.fecha(h.f)} · ${esc(h.a)}</div></li>`).join('')}</ul></div>` };
@@ -372,9 +374,9 @@ const A = {
     S.cambiar(id, c).catch(fallo);
     aviso(subio ? 'Avance guardado. Ya puedes felicitarle con 🎉' : 'Avance guardado');
   },
-  ponerMeta(id) {
+  ponerMeta(id, sem) {
     const p = S.estado.personas.find(x => x.id === id);
-    const gen = Number($('#metaGen').value), semanas = Number($('#metaSem').value);
+    const gen = Number($('#metaGen').value), semanas = Number(sem);
     const meta = { gen, fecha: L.sumarDias(L.hoy(), semanas * 7) };
     const c = { set: { meta, ultimo: L.hoy(), deshacer: foto(p, `nueva meta de gen. ${gen}`) }, historial: [], sumar: [] };
     if (p.meta) {
@@ -466,11 +468,11 @@ document.addEventListener('click', e => {
   if (!t) return;
   const d = t.dataset;
   if (d.demo) return void S.entrar(d.demo);
-  if (d.accion) return void A[d.accion](d.id);
+  if (d.accion) return void A[d.accion](d.id, d.sem);
   if (d.filtro) { ui.filtro = d.filtro; return pintar(); }
   if (d.gen !== undefined) {
     const i = Number(d.gen), g = ui.borrador.gens;
-    g[i] = Math.max(0, Math.min(L.MAX[i], Number(d.valor)));
+    g[i] = d.paso === 'todo' ? L.MAX[i] : Math.max(0, Math.min(L.MAX[i], g[i] + Number(d.paso)));
     return pintar();
   }
   // WhatsApp: se abre el enlace y se anota el contacto
