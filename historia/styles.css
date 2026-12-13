@@ -37,7 +37,7 @@ label{display:block;font-size:.82rem;color:var(--suave);margin:10px 0 4px}
 button,.boton{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--rojo);background:var(--rojo);color:#fff;border-radius:999px;padding:11px 16px;text-decoration:none;display:inline-block;text-align:center;min-height:46px;box-shadow:0 4px 18px #e00b2c40}
 button.claro,.boton.claro{background:var(--carta);color:var(--texto);border-color:#4a373e;box-shadow:none}
 button.peligro{background:transparent;color:var(--rojo2);border-color:var(--rojo);box-shadow:none}
-button:disabled{opacity:.4;cursor:default;box-shadow:none}
+button:disabled{background:var(--gris);border-color:var(--gris);color:var(--suave);cursor:default;box-shadow:none}
 .boton.wa{background:#128c4a;border-color:#1fae5e;box-shadow:none}
 .acciones{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .acciones>*{flex:1 1 140px}
@@ -89,4 +89,6 @@ details summary{cursor:pointer;margin:12px 0;font-weight:600}
 @media (prefers-color-scheme:dark){
 :root{--fondo:#121013;--carta:#1e1b20;--carta2:#262228;--borde:#362f36;--texto:#f4f1f2;--suave:#b3aab0;--gris:#362f36;--rosa:#ff8593;--verde:#4fd393;--amarillo:#f0b84a}
 .chip{background:#362f36;color:#ddd}.chip.azul{background:#3a1a21;color:#ff8593}.chip.verde{background:#12301f;color:var(--verde)}.chip.amarillo{background:#362a10;color:var(--amarillo)}.chip.rojo{background:var(--rojo);color:#fff}
+h2 em,.portada em,.etiqueta,.dato.rojo b,.demo,button.peligro{color:#ff8593}
+.carta.roja .etiqueta{color:#ffe0e4}
 }
