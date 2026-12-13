@@ -199,13 +199,17 @@ function vPersona() {
       h += `<div class="hint">Verificado ${fmt(p.verificadoEn)} por ${esc(p.verificadoNombre)}</div>`;
       h += `<button class="tg" data-a="toggle" data-n="${n}">${abierto ? "Ocultar detalle ▴" : "Ver detalle ▾"}</button>`;
       if (abierto) {
+        if (esMinis(nm)) {
+          h += '<div class="det">' + filasMinis(p, n) + (p.msgPaso?.en ? '<div class="hint mok">✓ Felicitación enviada al converso</div>' : btnWA(p.msgPaso, "wapaso", n, "💬 Felicitar al converso"));
+          h += `<details><summary class="btn ghost">⋯ Más opciones</summary><button class="btn sec" data-a="telmin" data-n="${n}">📞 Editar números</button>`;
+          if (g) h += `<button class="btn sec" data-a="editar" data-n="${n}">✏️ Editar datos</button><button class="btn sec" data-a="reavisar" data-n="${n}">Reenviar aviso a ministrantes</button>${p.msgPaso?.en ? `<button class="btn sec" data-a="desbloqpaso" data-n="${n}">Reenviar felicitación</button>` : ""}<button class="btn ghost" data-a="quitar" data-n="${n}">Quitar check</button>`;
+          h += "</details>";
+        } else {
         h += '<div class="det">' + (p.datos ? campos.map(([k, l]) => `<div class="dato"><span>${esc(l)}</span><b>${esc(p.datos[k] || "")}</b></div>`).join("") : '<span class="hint">La persona aún no llena los datos.</span>');
-        if (esMinis(nm) && p.ministrantesTel) h += CLAVES_MINIS.filter((k) => p.ministrantesTel[k]).map((k) => `<div class="dato"><span>WhatsApp de ${esc(p.datos?.[k] || k)}</span><b>${esc(p.ministrantesTel[k])}</b></div>`).join("");
-        if (esMinis(nm)) h += `<button class="btn sec" data-a="telmin" data-n="${n}">📞 Editar WhatsApp de ministrantes</button>`;
-        if (esMinis(nm)) h += avisosMinis(u, p);
         if (esArbol(nm)) h += arbolHtml(p.arbol, n, true);
         h += btnWA(p.msgPaso, "wapaso", n, "💬 Enviar mensaje por WhatsApp");
         if (g) h += `<button class="btn sec" data-a="editar" data-n="${n}">✏️ Editar datos</button><button class="btn ghost" data-a="quitar" data-n="${n}">Quitar check</button>`;
+        }
         h += "</div>";
       }
     } else {
@@ -246,12 +250,14 @@ async function pedirTelefonos(datos, previos) {
 const guardaArbol = (n, cambia) => {
   const a = structuredClone({ gens: [0, 0, 0], meta: null, notas: [], ...(pasos[n]?.arbol || {}) });
   cambia(a);
-  return setDoc(doc(db, "users", uid(), "pasos", String(n)), { arbol: a }, { merge: true });
+  return setDoc(doc(db, "users", uid(), "pasos", String(n)), { arbol: a }, { mergeFields: ["arbol"] });
 };
-function avisosMinis(u, p) {
-  const t = u.sexo === "hombre" ? "hermano" : "hermana";
-  return CLAVES_MINIS.filter((k) => p.ministrantesTel?.[k]).map((k) => { const nom = p.datos?.[k] || "";
-    return `<a class="btn wa" target="_blank" href="${waLink(p.ministrantesTel[k], `Hola, ${t} ${nom.split(" ")[0]} 👋 Se le asignó a ${u.nombre} para que ${t === "hermano" ? "lo" : "la"} ministre. Su número es +${String(u.whatsapp).replace(/\D/g, "")}. ¡Gracias por servir!`)}">💬 Avisar a ${esc(nom)}</a>`; }).join("");
+function filasMinis(p, n) {
+  return CLAVES_MINIS.filter((k) => p.datos?.[k]).map((k) => {
+    const nom = p.datos[k], tel = p.ministrantesTel?.[k], ok = tel && p.avisos?.[k]?.tel === tel;
+    return `<div class="mfila"><i>${esc(nom[0].toUpperCase())}</i><div><b>${esc(nom)}</b><span>${tel ? esc(tel) : "Sin número"}</span></div>${
+      ok ? '<em>✓ Avisado</em>' : `<button class="btn ${tel ? "wa" : "sec"} sm" data-a="${tel ? "avisarMin" : "telmin"}" data-n="${n}" data-k="${k}">${tel ? "Avisar" : "Agregar"}</button>`}</div>`;
+  }).join("") || '<div class="hint">La persona aún no registra a sus ministrantes.</div>';
 }
 const acciones = {
   async marcar(n) {
@@ -273,12 +279,19 @@ const acciones = {
     if (!tels) return;
     await updateDoc(doc(db, "users", uid(), "pasos", String(n)), { ministrantesTel: tels }); toast("WhatsApp guardados");
   },
-  arbGen: (n, ds) => guardaArbol(n, (a) => { const i = +ds.i; a.gens[i] = Math.max(0, Math.min(MAX[i], +ds.v)); }),
-  arbMeta: (n) => { const gen = +document.getElementById("arbG").value, s = +document.getElementById("arbS").value; return guardaArbol(n, (a) => (a.meta = { gen, fecha: hoy(new Date(Date.now() + s * 7 * 864e5)) })); },
-  arbSinMeta: (n) => guardaArbol(n, (a) => (a.meta = null)),
+  arbGen: (n, ds) => guardaArbol(n, (a) => { const i = +ds.i; a.gens[i] = Math.max(0, Math.min(MAX[i], a.gens[i] + +ds.d)); }),
+  arbMeta: (n, ds) => { const gen = +document.getElementById("arbG").value, s = +ds.s; return guardaArbol(n, (a) => { a.metaAnt = a.meta; a.meta = { gen, fecha: hoy(new Date(Date.now() + s * 7 * 864e5)) }; }); },
+  arbDeshacer: (n) => guardaArbol(n, (a) => { a.meta = a.metaAnt ?? null; delete a.metaAnt; }),
+  arbSinMeta: (n) => guardaArbol(n, (a) => { a.metaAnt = a.meta; a.meta = null; }),
   arbNota: (n) => { const t = document.getElementById("arbN").value.trim(); if (t) return guardaArbol(n, (a) => a.notas.push({ f: hoy(), t, a: quien() })); },
   arbWa: (n) => { const u = users[uid()]; window.open(waLink(u.whatsapp, mensajeArbol(u, pasos[n]?.arbol)), "_blank"); },
   arbFelicita: (n) => { const u = users[uid()]; return felicitar(u.nombre, pasos[n]?.arbol, u.sexo === "hombre" ? "Hermano" : "Hermana"); },
+  async avisarMin(n, ds) {
+    const u = users[uid()], p = pasos[n], k = ds.k, tel = p.ministrantesTel[k], t = u.sexo === "hombre" ? "hermano" : "hermana";
+    window.open(waLink(tel, `Hola, ${t} ${p.datos[k].split(" ")[0]} 👋 Se le asignó a ${u.nombre} para que ${t === "hermano" ? "lo" : "la"} ministre. Su número es +${String(u.whatsapp).replace(/\D/g, "")}. ¡Gracias por servir!`), "_blank");
+    await setDoc(doc(db, "users", uid(), "pasos", String(n)), { avisos: { [k]: { tel, por: quien() } } }, { merge: true });
+  },
+  async reavisar(n) { await updateDoc(doc(db, "users", uid(), "pasos", String(n)), { avisos: deleteField() }); },
   wapasoL: (n, ds) => enviarWA(n, "paso", ds.id),
   async ayudawa(n, ds) {
     const id = ds.id, w = window.open("", "_blank"), ref = doc(db, "users", id);
