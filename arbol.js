@@ -1,6 +1,7 @@
 // Árbol genealógico de 3 generaciones (conversos)
 import { esc, waLink, hoy } from "./data.js";
 import * as card from "./arbol-card.js";
+import { circulos } from "./circulos.js";
 export const MAX = [1, 2, 4];
 const GEN = ["La persona", "Padres", "Abuelos"];
 export const esArbol = (n) => /árbol/i.test(n || "");
@@ -14,7 +15,7 @@ export function arbolHtml(a, n, admin) {
   const g = gensDe(a), m = a?.meta, pct = Math.round((g.reduce((s, x, i) => s + x / MAX[i], 0) / 3) * 100);
   const d = (act) => `data-a="${act}" data-n="${n}"`;
   let h = `<div class="card arbol"><b>🌳 Mi árbol · ${pct}%</b><div class="bar"><i style="width:${pct}%"></i></div>` +
-    g.map((x, i) => `<div class="dato"><span>${i + 1}. ${GEN[i]}</span><b>${admin ? `<button class="btn sec sm" ${d("arbGen")} data-i="${i}" data-d="-1">−</button> ` : ""}${x} de ${MAX[i]}${admin ? ` <button class="btn sec sm" ${d("arbGen")} data-i="${i}" data-d="1">+</button>` : ""}</b></div>`).join("");
+    g.map((x, i) => `<div class="dato"><span>${i + 1}. ${GEN[i]}</span><b>${x} de ${MAX[i]}</b></div>${circulos(x, MAX[i], admin && ((k) => `${d("arbGen")} data-i="${i}" data-k="${k}"`))}`).join("");
   const sig = g.findIndex((x, i) => x < MAX[i]);
   h += m ? `<div class="aviso">✓ ${GEN[m.gen - 1]} antes del <b>${f(m.fecha)}</b>${g[m.gen - 1] >= MAX[m.gen - 1] ? " · ✅ Cumplida" : m.fecha < hoy() ? " · ⚠️ Vencida" : ""}</div>` : '<div class="hint">Sin meta activa.</div>';
   if (admin && m) h += `<button class="btn wa" ${d("arbWa")}>💬 Avisar por WhatsApp</button>`;

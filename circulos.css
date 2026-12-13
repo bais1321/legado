@@ -1,0 +1,7 @@
+.circ{display:flex;justify-content:center;gap:16px;margin:8px 0 12px}
+.circ>div{display:grid;grid-template-columns:repeat(var(--col),minmax(0,44px));gap:6px;justify-content:center}
+.circ.lados>div{flex:1;grid-template-columns:repeat(4,minmax(0,36px))}
+.circ .cir{display:grid;place-items:center;width:100%;aspect-ratio:1;min-width:0;min-height:0;margin:0;padding:0;font:inherit;font-size:.82rem;font-weight:700;line-height:1;color:inherit;background:transparent;border:2px solid #e00b2c;border-radius:50%;box-shadow:none}
+.circ .cir.on{color:#fff;background:#e00b2c}
+.circ button.cir{cursor:pointer;transition:transform .15s}
+.circ button.cir:active{transform:scale(.9)}

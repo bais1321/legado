@@ -1,4 +1,5 @@
 import { db, auth } from "./config.js";
+import { alTocar } from "./circulos.js";
 import { esArbol, arbolHtml, mensajeArbol, felicitar, completo, MAX } from "./arbol.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, collectionGroup, doc, onSnapshot, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction, deleteField, arrayUnion, arrayRemove, serverTimestamp, query, orderBy, limit }
@@ -279,7 +280,7 @@ const acciones = {
     if (!tels) return;
     await updateDoc(doc(db, "users", uid(), "pasos", String(n)), { ministrantesTel: tels }); toast("WhatsApp guardados");
   },
-  arbGen: (n, ds) => guardaArbol(n, (a) => { const i = +ds.i; a.gens[i] = Math.max(0, Math.min(MAX[i], a.gens[i] + +ds.d)); }),
+  arbGen: (n, ds) => guardaArbol(n, (a) => { const i = +ds.i; a.gens[i] = Math.min(MAX[i], alTocar(a.gens[i], +ds.k)); }),
   arbMeta: (n, ds) => { const gen = +document.getElementById("arbG").value, s = +ds.s; return guardaArbol(n, (a) => { a.metaAnt = a.meta; a.meta = { gen, fecha: hoy(new Date(Date.now() + s * 7 * 864e5)) }; }); },
   arbDeshacer: (n) => guardaArbol(n, (a) => { a.meta = a.metaAnt ?? null; delete a.metaAnt; }),
   arbSinMeta: (n) => guardaArbol(n, (a) => { a.metaAnt = a.meta; a.meta = null; }),
