@@ -7,7 +7,7 @@ import { collection, collectionGroup, doc, onSnapshot, getDocs, setDoc, updateDo
 import { esMinis, CLAVES_MINIS, msgAyuda, caminoDe, CAMINO_HOMBRE, CAMINO_MUJER, esc, hito, waLink, msgPaso, msgCorreccion, msgHito, infoPaso, esAntiguo, mesesDesde, textoMeses, diasSinAvanzar, nivelDemora, MESES_ANTIGUO, bautismoValido, hoy, ritmoDe, etiquetaRitmo, claseRitmo, META_DIAS_POR_PASO } from "./data.js";
 import { descargarPdf as certPdf } from "./certificado.js";
 
-let hU = null, acts = [], busq = "", fil = "todos", abiertos = new Set(), C = null, users = {}, pasos = {}, started = null, pUid = null, uU = null, pU = null, gp = {}, gU = null, gpListo = false, gpErr = false, tab = "general", busr = "";
+let lastR = null, hU = null, acts = [], busq = "", fil = "todos", abiertos = new Set(), C = null, users = {}, pasos = {}, started = null, pUid = null, uU = null, pU = null, gp = {}, gU = null, gpListo = false, gpErr = false, tab = "general", busr = "";
 const fmt = (t) => (t?.toDate ? t.toDate().toLocaleDateString("es") : "");
 const fmtH = (t) => (t?.toDate ? t.toDate().toLocaleString("es") : "");
 const gen = () => C.S.admin === "general";
@@ -48,7 +48,8 @@ function draw() {
     if (e.target.id === "bus") { busq = e.target.value; document.getElementById("lst").innerHTML = filas(); }
     if (e.target.id === "busr") { busr = e.target.value; document.getElementById("lstr").innerHTML = listaHist(); }
   };
-  if (p === "u") return vPersona();
+  if (C.r !== lastR) { lastR = C.r; window.scrollTo(0, 0); }
+  if (p === "u") return C.r.split("/")[3] === "p" ? vPasoAdmin(+C.r.split("/")[4]) : vPersona();
   if (p === "reportes" && gen()) return vReportes();
   if (p === "hist" && gen()) return vHistPersona();
   if (p === "historial" && gen()) return vHistorial();
@@ -186,66 +187,65 @@ function vPersona() {
   <div class="pb-act"><a class="btn wa sm" target="_blank" href="${waLink(u.whatsapp, "")}">💬 WhatsApp</a>${g ? '<button class="btn sec sm" data-a="perfil">✏️ Editar perfil</button>' : ""}</div></div>`;
   h += avisosPersona(uid(), u);
   if (cur) {
-    const [nm, ic] = infoPaso(def[cur - 1][0]);
-    h += `<div class="next"><small>Siguiente paso por verificar</small><div class="nx"><i>${ic}</i><div><b>${esc(def[cur - 1][0])}</b><span>Paso ${cur} de ${t}</span></div></div>${nivelDemora(diasSinAvanzar(u)) ? `<div class="tagd ${nivelDemora(diasSinAvanzar(u))}" style="margin-top:12px">⏳ Lleva ${diasSinAvanzar(u)} días sin avanzar</div>` : ""}${infoMinis(cur, def[cur - 1][0])}${esArbol(def[cur - 1][0]) ? arbolHtml(pasos[cur]?.arbol, cur, true) : ""}<button class="btn" data-a="marcar" data-n="${cur}">✓ Marcar paso cumplido</button></div>`;
+    const [nm, ic] = infoPaso(def[cur - 1][0]), dm = nivelDemora(diasSinAvanzar(u));
+    h += `<a class="proxy go" href="#/admin/u/${uid()}/p/${cur}"><i>${ic}</i><div><b>Siguiente: ${esc(nm)}</b><br>Paso ${cur} de ${t}${dm ? ` · ⏳ ${diasSinAvanzar(u)} días sin avanzar` : ""}</div><span class="ir">›</span></a>`;
   } else {
     h += `<div class="done-box">🏆 ¡${esc(u.nombre.split(" ")[0])} completó todo su camino!<button class="btn gold" data-a="cert">🎓 Descargar certificado</button></div>`;
   }
-  h += '<h3 class="sech">Todos los pasos</h3>';
-  def.forEach(([nm, campos], i) => {
-    const n = i + 1, p = pasos[n] || {}, ok = !!p.verificado, es = n === cur, ic = infoPaso(nm)[1], abierto = abiertos.has(n);
-    const cls = ok ? "ok" : es ? "cur" : "lock";
-    h += `<div class="stp ${cls}"><span class="sdot">${ok ? "✓" : es ? ic : "🔒"}</span><div class="sbody"><div class="sh"><div><small>Paso ${n}</small><b>${esc(nm)}</b></div><span class="pill ${ok ? "" : es ? "cur" : "lock"}">${ok ? "Completado" : es ? "Siguiente" : "Bloqueado"}</span></div>`;
-    if (ok) {
-      h += `<div class="hint">Verificado ${fmt(p.verificadoEn)} por ${esc(p.verificadoNombre)}</div>`;
-      h += `<button class="tg" data-a="toggle" data-n="${n}">${abierto ? "Ocultar detalle ▴" : "Ver detalle ▾"}</button>`;
-      if (abierto) {
-        if (esMinis(nm)) {
-          h += '<div class="det">' + filasMinis(p, n) + (p.msgPaso?.en ? '<div class="hint mok">✓ Felicitación enviada al converso</div>' : btnWA(p.msgPaso, "wapaso", n, "💬 Felicitar al converso"));
-          h += `<details><summary class="btn ghost">⋯ Más opciones</summary><button class="btn sec" data-a="telmin" data-n="${n}">📞 Editar números</button>`;
-          if (g) h += `<button class="btn sec" data-a="editar" data-n="${n}">✏️ Editar datos</button><button class="btn sec" data-a="reavisar" data-n="${n}">Reenviar aviso a ministrantes</button>${p.msgPaso?.en ? `<button class="btn sec" data-a="desbloqpaso" data-n="${n}">Reenviar felicitación</button>` : ""}<button class="btn ghost" data-a="quitar" data-n="${n}">Quitar check</button>`;
-          h += "</details>";
-        } else {
-        h += '<div class="det">' + (p.datos ? campos.map(([k, l]) => `<div class="dato"><span>${esc(l)}</span><b>${esc(p.datos[k] || "")}</b></div>`).join("") : '<span class="hint">La persona aún no llena los datos.</span>');
-        if (esArbol(nm)) h += arbolHtml(p.arbol, n, true);
-        h += btnWA(p.msgPaso, "wapaso", n, "💬 Enviar mensaje por WhatsApp");
-        if (g) h += `<button class="btn sec" data-a="editar" data-n="${n}">✏️ Editar datos</button><button class="btn ghost" data-a="quitar" data-n="${n}">Quitar check</button>`;
-        }
-        h += "</div>";
-      }
-    } else {
-      if (p.quitadoEn) h += `<div class="hint">Check quitado por ${esc(p.quitadoNombre)} el ${fmt(p.quitadoEn)}</div>${btnWA(p.msgCorr, "wacorr", n, "💬 Avisar por WhatsApp")}`;
-      if (es) h += `<div class="hint">Es el siguiente: márcalo arriba cuando se cumpla.</div>`;
-      else if (!es && !p.quitadoEn) h += '<div class="hint">Se desbloquea al verificar el paso anterior.</div>';
-    }
-    h += "</div></div>";
-  });
+  // Mismo camino de iconos que ve el converso; tocar un paso abre su pantalla
+  const filas = [];
+  for (let i = 0; i < def.length; i += 3) filas.push(def.slice(i, i + 3).map((x, j) => [x[0], i + j + 1]));
+  h += '<div class="snake">' + filas.map((fl, r) => `<div class="srow${r % 2 ? " rev" : ""}${fl.length < 2 ? " solo" : ""}">` + fl.map(([nm, n]) => {
+    const p = pasos[n] || {}, ok = !!p.verificado, es = n === cur, [c, ic] = infoPaso(nm);
+    const est = ok ? "done" : es ? "open" : "locked", abre = ok || es || !!p.quitadoEn;
+    const etiqueta = ok ? ((u.msgPend || []).includes(n) ? "💬 Enviar mensaje" : "Completado")
+      : es ? (u.solicitud?.paso === n ? "✋ Pide verificar" : "Por verificar")
+      : p.quitadoEn ? "Check quitado" : "";
+    const aviso = esArbol(nm) && porRevisar(p.arbol) ? "🔎 Revisar meta" : etiqueta;
+    return `<button class="cell ${est}" ${abre ? `onclick="location.hash='#/admin/u/${uid()}/p/${n}'"` : "disabled"}><span class="cdot">${ok ? "✓" : es ? n : "🔒"}</span><span class="ccard"><i>${ic}</i>${esc(c)}${aviso ? `<em>${aviso}</em>` : ""}</span></button>`;
+  }).join("") + "</div>").join("") + "</div>";
   if (g) h += `<h3 class="sech">Zona de administración</h3><button class="btn ghost" data-a="borrar">Eliminar participante</button>`;
   C.app.innerHTML = h;
 }
 
-async function vHistorial() {
-  C.app.innerHTML = head("Historial") + '<div class="card">Cargando…</div>';
-  const qs = await getDocs(query(collection(db, "historial"), orderBy("en", "desc"), limit(100)));
-  const arr = qs.docs.map((d) => d.data());
-  C.app.innerHTML = head("Historial") + `<p class="hint" style="margin:0 2px 6px">Verificaciones y cambios hechos por los administradores</p>
-  <div class="card" style="text-align:left;padding:8px 16px">${arr.length ? lineaTiempo(arr) : "Aún no hay actividad."}</div>`;
-}
-
-const log = (b, accion, paso) => b.set(doc(collection(db, "historial")), { uid: uid(), persona: users[uid()].nombre, paso: paso || 0, accion, por: C.S.user.uid, porNombre: quien(), en: serverTimestamp() });
-
-// Pide el WhatsApp de cada ministrante (uno por persona). Devuelve {min1:"502...", ...} o null si se cancela
-async function pedirTelefonos(datos, previos) {
-  const tels = {};
-  for (const k of CLAVES_MINIS) {
-    if (!datos?.[k]) continue;
-    const v = prompt(`WhatsApp de ${datos[k]} (con código de país, ej. 50212345678)`, previos[k] || "");
-    if (v === null) return null;
-    const t = v.replace(/\D/g, "");
-    if (t.length < 8) { alert("Número no válido para " + datos[k] + "."); return null; }
-    tels[k] = t;
+// Pantalla de un paso: solo lo necesario para verificarlo (o revisarlo) y avisar por WhatsApp
+function vPasoAdmin(n) {
+  const u = users[uid()], atras = head("Paso " + n);
+  if (!u) return (C.app.innerHTML = atras + '<div class="card">Cargando…</div>');
+  const def = caminoDe(u.sexo), fila = def[n - 1];
+  if (!fila) return (C.app.innerHTML = atras + '<div class="card">Ese paso no existe.</div>');
+  const [nm, campos] = fila, [, ic] = infoPaso(nm), g = gen(), p = pasos[n] || {}, ok = !!p.verificado;
+  const cur = def.findIndex((_, i) => !pasos[i + 1]?.verificado) + 1, es = n === cur;
+  const pill = ok ? '<span class="pill">Completado</span>' : es ? '<span class="pill cur">Por verificar</span>' : '<span class="pill lock">Bloqueado</span>';
+  let h = atras + `<div class="next"><small>${esc(u.nombre)} · Paso ${n} de ${def.length}</small><div class="nx"><i>${ic}</i><div><b>${esc(nm)}</b></div></div><div style="margin-top:10px">${pill}</div></div>`;
+  if (u.solicitud?.paso === n) h += `<div class="aviso">${solicitudTxt(u)}<div class="hint">${fmtH(u.solicitud.en)}</div></div>`;
+  h += '<div class="card" style="text-align:left">';
+  if (ok) {
+    h += `<div class="hint">Verificado ${fmt(p.verificadoEn)} por ${esc(p.verificadoNombre)}</div>`;
+    if (esMinis(nm)) {
+      h += '<div class="det">' + filasMinis(p, n) + (p.msgPaso?.en ? '<div class="hint mok">✓ Felicitación enviada al converso</div>' : btnWA(p.msgPaso, "wapaso", n, "💬 Felicitar al converso"));
+      h += `<details><summary class="btn ghost">⋯ Más opciones</summary><button class="btn sec" data-a="telmin" data-n="${n}">📞 Editar números</button>`;
+      if (g) h += `<button class="btn sec" data-a="editar" data-n="${n}">✏️ Editar datos</button><button class="btn sec" data-a="reavisar" data-n="${n}">Reenviar aviso a ministrantes</button>${p.msgPaso?.en ? `<button class="btn sec" data-a="desbloqpaso" data-n="${n}">Reenviar felicitación</button>` : ""}<button class="btn ghost" data-a="quitar" data-n="${n}">Quitar check</button>`;
+      h += "</details></div>";
+    } else {
+      h += '<div class="det">' + (p.datos ? campos.map(([k, l]) => `<div class="dato"><span>${esc(l)}</span><b>${esc(p.datos[k] || "")}</b></div>`).join("") : (campos.length ? '<span class="hint">La persona aún no llena los datos.</span>' : ''));
+      if (esArbol(nm)) h += arbolHtml(p.arbol, n, true);
+      h += btnWA(p.msgPaso, "wapaso", n, "💬 Enviar mensaje por WhatsApp");
+      if (g) h += `<button class="btn sec" data-a="editar" data-n="${n}">✏️ Editar datos</button><button class="btn ghost" data-a="quitar" data-n="${n}">Quitar check</button>`;
+      h += "</div>";
+    }
+  } else if (es) {
+    const dm = nivelDemora(diasSinAvanzar(u));
+    if (dm) h += `<div class="tagd ${dm}">⏳ Lleva ${diasSinAvanzar(u)} días sin avanzar</div>`;
+    h += infoMinis(n, nm);
+    if (esArbol(nm)) h += arbolHtml(p.arbol, n, true);
+    if (p.quitadoEn) h += `<div class="hint">Check quitado por ${esc(p.quitadoNombre)} el ${fmt(p.quitadoEn)}</div>${btnWA(p.msgCorr, "wacorr", n, "💬 Avisar por WhatsApp")}`;
+    h += `<button class="btn" data-a="marcar" data-n="${n}">✓ Marcar paso cumplido</button>`;
+  } else {
+    if (p.quitadoEn) h += `<div class="hint">Check quitado por ${esc(p.quitadoNombre)} el ${fmt(p.quitadoEn)}</div>${btnWA(p.msgCorr, "wacorr", n, "💬 Avisar por WhatsApp")}`;
+    h += '<div class="hint">Se desbloquea al verificar el paso anterior.</div>';
   }
-  return tels;
+  C.app.innerHTML = h + "</div>";
 }
 
 const guardaArbol = (n, cambia) => {
