@@ -35,11 +35,47 @@ function chips(p) {
   const a = L.alerta(p), e = L.estado(p);
   return `<span class="chip ${e === 'cumplio' ? 'verde' : e === 'avanzando' ? 'azul' : ''}">${L.ESTADOS[e]}</span>`
     + (a ? `<span class="chip ${a.color}">${a.texto}</span>` : '')
+    + (L.porRevisar(p) ? '<span class="chip rojo">🔎 Revisar meta</span>' : '')
     + (L.olvidada(p) ? `<span class="chip">${L.diasSinSeguimiento(p)} d sin seguimiento</span>` : '');
 }
 
 const linkWA = (p, texto, clase) => `<a class="boton wa ${clase}" data-wa="${p.id}" target="_blank" rel="noopener"
   aria-label="WhatsApp a ${esc(p.nombre)}" href="https://wa.me/${p.telefono}?text=${encodeURIComponent(L.mensaje(p, yo().nombre))}">${texto}</a>`;
+
+const nomGen = g => g > 1 ? L.GEN[g - 1] : 'La persona';
+const RES = { cumplio: ['Cumplió', 'verde'], avanzo: ['Avanzó', 'amarillo'], nada: ['Sin avance', 'rojo'], reemplazada: ['Cambiada', ''], quitada: ['Quitada', ''] };
+const regMeta = (m, fin, res) => ({ gen: m.gen, fecha: m.fecha, ini: m.ini ?? null, fin, res, cierre: L.hoy(), aTiempo: L.hoy() <= m.fecha, t: Date.now() });
+
+// Revisión de una meta que ya llegó a su fecha: tres botones
+function revisionMeta(p) {
+  const { gen, ini, fecha } = p.meta, max = L.MAX[gen - 1], ahora = p.gens[gen - 1], sug = L.sugerida(p), dif = ini == null ? 0 : ahora - ini;
+  const b = (res, cls, txt) => `<button class="res ${cls} ${sug === res ? 'sug' : ''}" data-accion="resultadoMeta" data-id="${p.id}" data-res="${res}">${txt}${sug === res ? '<small>Sugerido</small>' : ''}</button>`;
+  return `<div class="revision"><p class="nombre">🔎 ¿Cómo le fue con la meta?</p>
+    <p class="menor">${nomGen(gen)} · ${L.dias(L.hoy(), fecha) === 0 ? 'vence hoy' : 'venció el ' + L.fecha(fecha)}. ${ini == null ? `Ahora tiene ${ahora} de ${max}.` : `Empezó con ${ini} y ahora tiene ${ahora} de ${max}.`} Si los círculos no están al día, guarda el avance primero.</p>
+    <div class="resultado">${b('cumplio', 'ok', '✅ Cumplió')}${b('avanzo', 'mid', `🟡 Avanzó${dif > 0 ? ' +' + dif : ''}`)}${b('nada', 'nada', '⚪ No hizo nada')}</div></div>`;
+}
+
+function metaHtml(p, a, pendientes) {
+  const id = p.id, rev = L.porRevisar(p);
+  const ult = p.metasHist?.length ? [...p.metasHist].sort((x, y) => y.t - x.t)[0].gen : 0;
+  const ops = [...pendientes].sort((x, y) => (y === ult) - (x === ult));
+  const plazos = `<p class="menor">Siguiente meta: toca en cuánto tiempo</p>
+    <div class="plazos">${[1, 2, 3, 4].map(n => `<button class="claro" data-accion="ponerMeta" data-id="${id}" data-sem="${n}"><b>${n}</b> sem</button>`).join('')}</div>
+    <details><summary>Cambiar generación</summary><select id="metaGen">${ops.map(n => `<option value="${n}">${n}. ${nomGen(n)}</option>`).join('')}</select></details>`;
+  let h = '';
+  if (p.meta) h += `<p class="nombre">✓ ${nomGen(p.meta.gen)} antes del ${L.fecha(p.meta.fecha)}</p><p><span class="chip ${a.color}">${a.texto}</span></p>${rev ? revisionMeta(p) : ''}
+    <div class="acciones">${linkWA(p, 'Avisar por WhatsApp', '')}${p.deshacer ? `<button class="claro" data-accion="deshacer" data-id="${id}">↩ Deshacer</button>` : ''}</div>`;
+  if (!pendientes.length) h += '<p>🎉 ¡Completó las 5 generaciones!</p>';
+  else if (!p.meta) h += plazos;
+  else if (!rev) h += `<details><summary>Cambiar meta</summary>${plazos}<button class="peligro" data-accion="quitarMeta" data-id="${id}">Quitar meta</button></details>`;
+  return h;
+}
+
+const historialMetas = p => (p.metasHist || []).length ? `<h2>Historial de metas</h2><div class="carta"><ul class="historial">${[...p.metasHist].sort((x, y) => y.t - x.t).map(m => {
+  const [t, c] = RES[m.res] || ['Cerrada', ''], dif = m.ini == null ? 0 : m.fin - m.ini;
+  return `<li><span class="chip ${c}">${t}${m.res === 'avanzo' && dif > 0 ? ' +' + dif : ''}${m.res === 'cumplio' && m.aTiempo === false ? ' (tarde)' : ''}</span> ${esc(nomGen(m.gen))} · ${m.ini == null ? '' : m.ini + ' → '}${m.fin} de ${L.MAX[m.gen - 1]}
+    <div class="menor">Meta del ${L.fecha(m.fecha)} · cerrada el ${L.fecha(m.cierre)}</div></li>`;
+}).join('')}</ul></div>` : '';
 
 const fila = (p, marcar) => `<div class="carta fila">
   ${marcar ? `<input type="checkbox" class="marca" data-marca="${p.id}" ${ui.marcadas.has(p.id) ? 'checked' : ''} aria-label="Seleccionar">` : ''}
@@ -52,10 +88,10 @@ const fila = (p, marcar) => `<div class="carta fila">
 
 function tarjetas(lista) {
   const r = L.resumen(lista);
-  return `<div class="resumen">${[['todas', r.total, 'Personas', ''], ['avanzando', r.avanzando, 'Avanzando', ''], ['sin', r.sin, 'Sin avance', ''],
-    ['cumplio', r.cumplio, 'Cumplieron', 'verde'], ['conmeta', r.conmeta, 'Con meta', ''], ['porvencer', r.porvencer, 'Por vencer', 'amarillo'],
-    ['vencida', r.vencida, 'Vencidas', 'rojo']].map(([k, n, t, c]) =>
-    `<button class="dato ${c} ${ui.filtro === k ? 'activo' : ''}" data-filtro="${k}"><span class="icono">${G.ICONO[k === 'todas' ? 'personas' : k]}</span><b>${n}</b><span>${t}</span></button>`).join('')}
+  const pestanas = L.PESTANAS.map(([k, t]) => `<button role="tab" aria-selected="${ui.filtro === k}" class="pest ${ui.filtro === k ? 'on' : ''} ${k === 'revisar' && r.revisar ? 'alerta' : ''}" data-filtro="${k}">${t}<b>${k === 'todas' ? r.total : r[k]}</b></button>`).join('');
+  return `<div class="pestanas" role="tablist">${pestanas}</div>
+    <div class="resumen">${[['conmeta', r.conmeta, 'Con meta', ''], ['porvencer', r.porvencer, 'Por vencer', 'amarillo'], ['vencida', r.vencida, 'Vencidas', 'rojo']].map(([k, n, t, c]) =>
+    `<button class="dato ${c} ${ui.filtro === k ? 'activo' : ''}" data-filtro="${k}"><span class="icono">${G.ICONO[k]}</span><b>${n}</b><span>${t}</span></button>`).join('')}
     <div class="dato ancho"><span class="etiqueta">Avance general</span><b>${r.promedio}%</b>${G.medidor([[r.promedio, 'var(--rojo)']])}</div></div>`;
 }
 
@@ -72,7 +108,7 @@ function listado(base, marcar = false) {
   baseLista = base; modoMarcar = marcar;
   const opciones = Object.entries(L.FILTROS).filter(([k]) => yo().admin || k !== 'sinasignar');
   return `<input type="search" id="buscar" placeholder="Buscar por nombre" value="${esc(ui.buscar)}">
-    <label for="filtro">Mostrar</label><select id="filtro">${opciones.map(([k, [t]]) => `<option value="${k}" ${ui.filtro === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <details ${L.PESTANAS.some(([k]) => k === ui.filtro) ? '' : 'open'}><summary>Más filtros</summary><select id="filtro" aria-label="Mostrar">${opciones.map(([k, [t]]) => `<option value="${k}" ${ui.filtro === k ? 'selected' : ''}>${t}</option>`).join('')}</select></details>
     <div id="lista" style="margin-top:10px">${pintarLista(base, marcar)}</div>`;
 }
 
@@ -123,14 +159,8 @@ V.persona = id => {
     ${circulos(n, L.MAX[i], k => `data-gen="${i}" data-k="${k}"`)}
     <div class="menor" style="text-align:center">${n} de ${L.MAX[i]}</div></div>`).join('')}
   <div class="acciones"><button data-accion="guardarAvance" data-id="${id}" ${cambios ? '' : 'disabled'}>Guardar avance</button></div>
-  <h2>Meta</h2><div class="carta">
-  ${p.meta ? `<p class="nombre">✓ ${p.meta.gen > 1 ? L.GEN[p.meta.gen - 1] : 'La persona'} antes del ${L.fecha(p.meta.fecha)}</p><p><span class="chip ${a.color}">${a.texto}</span></p>
-    <div class="acciones">${linkWA(p, 'Avisar por WhatsApp', '')}${p.deshacer ? `<button class="claro" data-accion="deshacer" data-id="${id}">↩ Deshacer</button>` : ''}</div>` : ''}
-  ${pendientes.length ? `${p.meta ? '<details><summary>Cambiar meta</summary>' : ''}
-    <p class="menor">Siguiente meta: toca en cuánto tiempo</p>
-    <div class="plazos">${[1, 2, 3, 4].map(n => `<button class="claro" data-accion="ponerMeta" data-id="${id}" data-sem="${n}"><b>${n}</b> sem</button>`).join('')}</div>
-    <details><summary>Cambiar generación</summary><select id="metaGen">${pendientes.map(n => `<option value="${n}">${n}. ${n > 1 ? L.GEN[n - 1] : 'La persona'}</option>`).join('')}</select></details>
-    ${p.meta ? `<button class="peligro" data-accion="quitarMeta" data-id="${id}">Quitar meta</button></details>` : ''}` : '<p>🎉 ¡Completó las 5 generaciones!</p>'}</div>
+  <h2>Meta</h2><div class="carta">${metaHtml(p, a, pendientes)}</div>
+  ${historialMetas(p)}
   <h2>Notas e historial</h2><div class="carta"><textarea id="textoNota" maxlength="500" placeholder="Ej.: Lo visité, necesita ayuda con sus bisabuelos"></textarea>
     <div class="acciones"><button class="claro" data-accion="guardarNota" data-id="${id}">Agregar nota</button></div>
     <ul class="historial">${[...p.historial].sort((x, y) => y.f.localeCompare(x.f)).map(h => `<li>${esc(h.t)}<div class="menor">${L.fecha(h.f)} · ${esc(h.a)}</div></li>`).join('')}</ul></div>` };
@@ -266,10 +296,11 @@ V.estadisticas = () => {
   const ranking = consultoresActivos().map(c => ({ c, r: L.resumen(l.filter(p => p.consultor === c.email)) }))
     .sort((a, b) => (b.r[ui.orden] ?? -1) - (a.r[ui.orden] ?? -1));
   const gens = L.porGeneracion(l);
-  return { titulo: admin ? 'Estadísticas' : 'Mis estadísticas', pestana: 'estadisticas', html: `
+  return { titulo: 'Estadísticas', pestana: 'estadisticas', admin: true, html: `
   <div class="resumen"><div class="dato"><span class="icono">${G.ICONO.avanzando}</span><b>${r.promedio}%</b><span>Avance general</span></div>
     <div class="dato"><span class="icono">${G.ICONO.porvencer}</span><b>${r.mes > 0 ? '+' : ''}${r.mes}%</b><span>Este mes</span></div>
     <div class="dato"><span class="icono">${G.ICONO.conmeta}</span><b>${r.puntualidad === null ? '—' : r.puntualidad + '%'}</b><span>Metas a tiempo</span></div></div>
+  <div class="carta"><div class="menor">Metas cerradas</div><div>✅ ${r.cumplidas} cumplidas · 🟡 ${r.avanzo} avanzaron · ⚪ ${r.nada} sin avance</div></div>
   <div class="carta brillo"><div class="menor">Actividad de seguimiento · 13 días</div><div class="grande">${total}</div>${G.area(dias)}</div>
   <h2>Estado de las <em>personas</em></h2>
   <div class="carta">${G.anillo([['Cumplieron', r.cumplio, '#e00b2c'], ['Avanzando', r.avanzando, '#ff9aa6'], ['Sin avance', r.sin, '#5a5155']], r.total, 'personas')}</div>
@@ -321,9 +352,9 @@ function pintar() {
   if (r.admin && !yo().admin) r = V.inicio();
   const menu = yo().admin
     ? [['', 'personas', 'Personas'], ['consultores', 'consultores', 'Consultores'], ['estadisticas', 'estadisticas', 'Estadísticas']]
-    : [['', 'personas', 'Mis personas'], ['estadisticas', 'estadisticas', 'Estadísticas']];
-  $('#menu').hidden = !r.pestana;
-  $('#menu').innerHTML = r.pestana ? menu.map(([h, k, t]) => `<a href="#/${h}" class="${r.pestana === k ? 'activa' : ''}">${G.ICONO[k]}${t}</a>`).join('') : '';
+    : [];
+  $('#menu').hidden = !r.pestana || !menu.length;
+  $('#menu').innerHTML = r.pestana && menu.length ? menu.map(([h, k, t]) => `<a href="#/${h}" class="${r.pestana === k ? 'activa' : ''}">${G.ICONO[k]}${t}</a>`).join('') : '';
   $('#barra').innerHTML = `<div class="titulo">
     ${hash ? '<button data-accion="volver" aria-label="Atrás">←</button>' : LOGO}<h1>${esc(r.titulo)}</h1><button data-accion="salir">Salir</button></div>
     ${DEMO ? '<div class="demo">Modo demostración: datos inventados</div>' : ''}${navigator.onLine ? '' : '<div class="demo">Sin internet: los datos se actualizarán al reconectar</div>'}`;
@@ -335,6 +366,8 @@ function pintar() {
     if (tocado && (e.tagName !== 'SELECT' || [...e.options].some(o => o.value === valor))) e.value = valor;
     if (foco) { e.focus(); if (ini != null) e.setSelectionRange(ini, fin); }
   }
+  const act = document.querySelector('.pest.on');
+  if (act) act.parentElement.scrollLeft = act.offsetLeft - (act.parentElement.clientWidth - act.offsetWidth) / 2;
   if (nombre === 'felicitar') prepararImagen(param);
   if (nuevaRuta) scrollTo(0, 0);
   rutaAnterior = hash;
@@ -348,7 +381,8 @@ function datosFormulario() {
 }
 // Copia de cómo estaba antes, para poder revertir el último cambio
 const foto = (p, que) => ({ que, gens: p.gens, meta: p.meta, mes: p.mes || null,
-  metasCumplidas: p.metasCumplidas || 0, metasTarde: p.metasTarde || 0, metasVencidas: p.metasVencidas || 0 });
+  metasCumplidas: p.metasCumplidas || 0, metasTarde: p.metasTarde || 0, metasVencidas: p.metasVencidas || 0,
+  metasAvanzo: p.metasAvanzo || 0, metasNada: p.metasNada || 0, metasHist: p.metasHist || [] });
 const reasignar = (id, email) => ({ id, set: { consultor: email }, historial: [nota(`Asignado a: ${nombreC(email)}`)] });
 
 const A = {
@@ -358,12 +392,13 @@ const A = {
   guardarAvance(id) {
     const p = S.estado.personas.find(x => x.id === id), g = [...ui.borrador.gens], mes = L.hoy().slice(0, 7);
     const detalle = g.map((n, i) => n !== p.gens[i] ? `gen. ${i + 1}: ${p.gens[i]} → ${n} de ${L.MAX[i]}` : '').filter(Boolean).join(', ');
-    const c = { set: { gens: g, ultimo: L.hoy(), deshacer: foto(p, `avance (${detalle})`) }, historial: [nota(`Avance (${detalle})`)], sumar: [] };
+    const c = { set: { gens: g, ultimo: L.hoy(), deshacer: foto(p, `avance (${detalle})`) }, historial: [nota(`Avance (${detalle})`)], sumar: [], hist: [] };
     if (p.mes?.clave !== mes) c.set.mes = { clave: mes, inicio: L.porcentaje(p.gens) };
     if (p.meta && g[p.meta.gen - 1] >= L.MAX[p.meta.gen - 1]) {
       const tarde = L.hoy() > p.meta.fecha;
       c.set.meta = null;
       c.sumar.push(tarde ? 'metasTarde' : 'metasCumplidas');
+      c.hist.push(regMeta(p.meta, g[p.meta.gen - 1], 'cumplio'));
       c.historial.push(nota(`Meta de gen. ${p.meta.gen} cumplida ${tarde ? 'después de la fecha' : 'a tiempo'} (${L.fecha(p.meta.fecha)})`));
     }
     ui.borrador = null;
@@ -376,13 +411,13 @@ const A = {
   },
   ponerMeta(id, sem) {
     const p = S.estado.personas.find(x => x.id === id);
+    if (L.porRevisar(p)) return aviso('Primero revisa cómo le fue con la meta anterior.');
     const gen = Number($('#metaGen').value), semanas = Number(sem);
-    const meta = { gen, fecha: L.sumarDias(L.hoy(), semanas * 7) };
-    const c = { set: { meta, ultimo: L.hoy(), deshacer: foto(p, `nueva meta de gen. ${gen}`) }, historial: [], sumar: [] };
+    const meta = { gen, fecha: L.sumarDias(L.hoy(), semanas * 7), ini: p.gens[gen - 1] };
+    const c = { set: { meta, ultimo: L.hoy(), deshacer: foto(p, `nueva meta de gen. ${gen}`) }, historial: [], sumar: [], hist: [] };
     if (p.meta) {
-      const vencida = L.alerta(p).tipo === 'vencida';
-      if (vencida) c.sumar.push('metasVencidas');
-      c.historial.push(nota(`Meta anterior de gen. ${p.meta.gen} (${L.fecha(p.meta.fecha)}) ${vencida ? 'vencida sin cumplirse' : 'reemplazada'}`));
+      c.historial.push(nota(`Meta anterior de gen. ${p.meta.gen} (${L.fecha(p.meta.fecha)}) reemplazada`));
+      c.hist.push(regMeta(p.meta, p.gens[p.meta.gen - 1], 'reemplazada'));
     }
     c.historial.push(nota(`Nueva meta: gen. ${gen} antes del ${L.fecha(meta.fecha)}`));
     S.cambiar(id, c).catch(fallo);
@@ -391,7 +426,7 @@ const A = {
   quitarMeta(id) {
     const p = S.estado.personas.find(x => x.id === id);
     if (!p.meta || !confirm('¿Quitar esta meta? No contará como incumplida.')) return;
-    S.cambiar(id, { set: { meta: null, deshacer: foto(p, 'se quitó la meta') }, historial: [nota(`Meta de gen. ${p.meta.gen} quitada`)] }).catch(fallo);
+    S.cambiar(id, { set: { meta: null, deshacer: foto(p, 'se quitó la meta') }, historial: [nota(`Meta de gen. ${p.meta.gen} quitada`)], hist: [regMeta(p.meta, p.gens[p.meta.gen - 1], 'quitada')] }).catch(fallo);
   },
   deshacer(id) {
     const p = S.estado.personas.find(x => x.id === id);
@@ -400,6 +435,30 @@ const A = {
     ui.borrador = null;
     S.cambiar(id, { set: { ...antes, deshacer: null }, historial: [nota(`Se deshizo: ${que}`)] }).catch(fallo);
     aviso('Cambio deshecho');
+  },
+  // Revisión de una meta que llegó a su fecha: cumplió, avanzó o no hizo nada
+  resultadoMeta(id, res) {
+    const p = S.estado.personas.find(x => x.id === id);
+    if (!p?.meta || !L.porRevisar(p)) return;
+    if (ui.borrador?.id === id && ui.borrador.gens.join() !== p.gens.join()) return aviso('Primero toca "Guardar avance" para registrar los círculos.');
+    const { gen, ini } = p.meta, max = L.MAX[gen - 1], i = gen - 1, g = [...p.gens], mes = L.hoy().slice(0, 7);
+    const dif = ini == null ? 0 : g[i] - ini;
+    if (res === 'cumplio') {
+      if (g[i] < max && !confirm(`¿Marcar la generación ${gen} completa (${max} de ${max})?`)) return;
+      g[i] = max;
+    }
+    const tarde = L.hoy() > p.meta.fecha, txt = { cumplio: 'cumplió', avanzo: 'avanzó' + (dif > 0 ? ' +' + dif : ''), nada: 'no hizo nada' }[res];
+    const c = { set: { meta: null, ultimo: L.hoy(), deshacer: foto(p, `revisión de la meta de gen. ${gen} (${txt})`) },
+      historial: [nota(`Revisión de la meta de gen. ${gen} (${L.fecha(p.meta.fecha)}): ${txt}`)], hist: [regMeta(p.meta, g[i], res)],
+      sumar: res === 'cumplio' ? [tarde ? 'metasTarde' : 'metasCumplidas'] : ['metasVencidas', res === 'avanzo' ? 'metasAvanzo' : 'metasNada'] };
+    if (res === 'cumplio') {
+      c.set.gens = g;
+      if (p.mes?.clave !== mes) c.set.mes = { clave: mes, inicio: L.porcentaje(p.gens) };
+      ui.logro = { id, k: g.every((n, k) => n >= L.MAX[k]) ? 'todas' : String(i) };
+    }
+    ui.borrador = null;
+    S.cambiar(id, c).catch(fallo);
+    aviso(res === 'cumplio' ? '¡Meta cumplida! Ya puedes felicitarle con 🎉' : 'Resultado guardado. Ahora puedes poner una nueva meta.');
   },
   compartir(id) {
     if (!ui.archivo) return aviso('Espera un momento y vuelve a tocar.');
@@ -468,7 +527,7 @@ document.addEventListener('click', e => {
   if (!t) return;
   const d = t.dataset;
   if (d.demo) return void S.entrar(d.demo);
-  if (d.accion) return void A[d.accion](d.id, d.sem);
+  if (d.accion) return void A[d.accion](d.id, d.sem ?? d.res);
   if (d.filtro) { ui.filtro = d.filtro; return pintar(); }
   if (d.gen !== undefined) {
     const i = Number(d.gen), g = ui.borrador.gens;
@@ -478,6 +537,22 @@ document.addEventListener('click', e => {
   // WhatsApp: se abre el enlace y se anota el contacto
   if (d.wa) setTimeout(() => S.cambiar(d.wa, { set: { ultimo: L.hoy() }, historial: [nota('Se abrió WhatsApp para escribirle')] }).catch(fallo), 500);
 });
+
+// Deslizar a los lados sobre la lista cambia de pestaña
+let toque = null;
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  toque = e.target.closest('#lista') && document.querySelector('.pestanas') ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!toque) return;
+  const t = e.changedTouches[0], dx = t.clientX - toque.x, dy = t.clientY - toque.y;
+  toque = null;
+  if (Math.abs(dx) < 70 || Math.abs(dy) > 45 || Math.abs(dx) < Math.abs(dy) * 2) return;
+  const ks = L.PESTANAS.map(([k]) => k), i = ks.indexOf(ui.filtro), j = i + (dx < 0 ? 1 : -1);
+  if (i < 0 || j < 0 || j >= ks.length) return;
+  ui.filtro = ks[j]; pintar();
+}, { passive: true });
 
 document.addEventListener('input', e => {
   if (e.target.id === 'buscar') { ui.buscar = e.target.value; $('#lista').innerHTML = pintarLista(baseLista, modoMarcar); }

@@ -24,15 +24,23 @@ export function alerta(p) {
   return { tipo: 'entiempo', color: 'verde', faltan, texto: `Meta: ${fecha(p.meta.fecha)}` };
 }
 
+// La fecha de la meta llegó (hoy o antes) y la generación sigue incompleta: toca revisar cómo le fue
+export const porRevisar = p => !!p.meta && p.gens[p.meta.gen - 1] < MAX[p.meta.gen - 1] && dias(hoy(), p.meta.fecha) <= 0;
+// Qué resultado sugerir según lo que tenía al poner la meta y lo que tiene ahora
+export const sugerida = p => p.meta?.ini == null ? null : p.gens[p.meta.gen - 1] > p.meta.ini ? 'avanzo' : 'nada';
+
 export const diasSinSeguimiento = p => Math.max(0, dias(p.ultimo || p.creado, hoy()));
 export const olvidada = p => estado(p) !== 'cumplio' && diasSinSeguimiento(p) >= DIAS_SIN_SEGUIMIENTO;
 export const avanceMes = p => p.mes && p.mes.clave === hoy().slice(0, 7) ? porcentaje(p.gens) - p.mes.inicio : 0;
+
+export const PESTANAS = [['todas', 'Todos'], ['revisar', 'Por revisar'], ['avanzando', 'Avanzando'], ['sin', 'Sin ingresar nada'], ['cumplio', 'Completaron']];
 
 export const FILTROS = {
   todas: ['Todas', () => true],
   sin: ['Sin avance', p => estado(p) === 'sin'],
   avanzando: ['Avanzando', p => estado(p) === 'avanzando'],
   cumplio: ['Cumplieron', p => estado(p) === 'cumplio'],
+  revisar: ['Por revisar', porRevisar],
   conmeta: ['Con meta', p => !!p.meta],
   porvencer: ['Por vencer', p => alerta(p)?.tipo === 'porvencer'],
   vencida: ['Vencidas', p => alerta(p)?.tipo === 'vencida'],
@@ -49,6 +57,9 @@ export function resumen(lista) {
   const aTiempo = lista.reduce((s, p) => s + (p.metasCumplidas || 0), 0);
   // Una meta vencida que aún no se reemplaza también cuenta como no cumplida
   const falladas = lista.reduce((s, p) => s + (p.metasTarde || 0) + (p.metasVencidas || 0), 0) + r.vencida;
+  r.cumplidas = lista.reduce((s, p) => s + (p.metasCumplidas || 0) + (p.metasTarde || 0), 0);
+  r.avanzo = lista.reduce((s, p) => s + (p.metasAvanzo || 0), 0);
+  r.nada = lista.reduce((s, p) => s + (p.metasNada || 0), 0);
   r.puntualidad = aTiempo + falladas ? Math.round(aTiempo * 100 / (aTiempo + falladas)) : null;
   return r;
 }
@@ -59,7 +70,7 @@ export const porGeneracion = lista => MAX.map((max, i) => ({
   pendiente: lista.filter(p => !p.gens[i]).length
 }));
 
-const urgencia = p => ({ vencida: 0, porvencer: 1 })[alerta(p)?.tipo] ?? (estado(p) === 'cumplio' ? 3 : 2);
+const urgencia = p => porRevisar(p) ? 0 : ({ vencida: 0, porvencer: 1 })[alerta(p)?.tipo] ?? (estado(p) === 'cumplio' ? 3 : 2);
 export const nombreDe = p => `${p.nombre} ${p.apellido}`.trim();
 export const ordenar = lista => [...lista].sort((a, b) => urgencia(a) - urgencia(b) || nombreDe(a).localeCompare(nombreDe(b), 'es'));
 export const normal = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -116,7 +127,7 @@ export function mensaje(p, quien) {
   const saludo = `Hola ${p.nombre}, ¿cómo estás? Te saluda ${quien}. `;
   const g = p.meta ? `la generación ${p.meta.gen} (${GEN[p.meta.gen - 1] === GEN[0] ? 'tus datos' : GEN[p.meta.gen - 1].toLowerCase()})` : '';
   if (estado(p) === 'cumplio') return saludo + '¡Felicidades! Completaste tus 5 generaciones en FamilySearch. 🎉';
-  if (a?.tipo === 'vencida') return saludo + `La fecha de tu meta de completar ${g} en FamilySearch era el ${fecha(p.meta.fecha)}. ¿Te ayudo y ponemos una nueva fecha?`;
+  if (porRevisar(p)) return saludo + `La fecha de tu meta de completar ${g} en FamilySearch ${a?.tipo === 'vencida' ? 'era' : 'es'} el ${fecha(p.meta.fecha)}. ¿Cómo te fue? ¿Pudiste avanzar? Si quieres, ponemos una nueva meta.`;
   if (a?.tipo === 'porvencer') return saludo + `Te recuerdo que tu meta de completar ${g} en FamilySearch vence el ${fecha(p.meta.fecha)}. ¿Necesitas ayuda?`;
   if (a) return saludo + `Tu meta es completar ${g} en FamilySearch antes del ${fecha(p.meta.fecha)}. ¡Tú puedes!`;
   return saludo + '¿Qué te parece si ponemos una meta para avanzar en tu historia familiar en FamilySearch?';

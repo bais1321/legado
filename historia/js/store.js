@@ -8,7 +8,7 @@ const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const nueva = d => ({
   nombre: d.nombre, apellido: d.apellido, telefono: d.telefono, consultor: d.consultor || '', activo: true,
   gens: [0, 0, 0, 0, 0], meta: null, historial: [], ultimo: null, creado: hoy(),
-  metasCumplidas: 0, metasTarde: 0, metasVencidas: 0, mes: null, deshacer: null
+  metasCumplidas: 0, metasTarde: 0, metasVencidas: 0, metasAvanzo: 0, metasNada: 0, metasHist: [], mes: null, deshacer: null
 });
 
 export async function crearStore(alCambiar, alError) {
@@ -72,6 +72,7 @@ async function firebase(alCambiar, alError) {
     for (const [k, v] of Object.entries(c.set || {})) out[k] = v;
     for (const k of c.sumar || []) out[k] = F.increment(1);
     if (c.historial?.length) out.historial = F.arrayUnion(...c.historial);
+    if (c.hist?.length) out.metasHist = F.arrayUnion(...c.hist);
     return out;
   };
 
@@ -121,6 +122,7 @@ function demo(alCambiar) {
     Object.assign(p, c.set);
     for (const k of c.sumar || []) p[k] = (p[k] || 0) + 1;
     p.historial.push(...(c.historial || []));
+    if (c.hist?.length) p.metasHist = [...(p.metasHist || []), ...c.hist];
   };
   setTimeout(publicar);
   return {
