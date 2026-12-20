@@ -20,7 +20,7 @@ async function firebase(alCambiar, alError) {
     ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => import(V + f)));
   const app = initializeApp(firebaseConfig);
   if (APPCHECK_SITE_KEY) {
-    try { const AC = await import(V + 'firebase-app-check.js'); AC.initializeAppCheck(app, { provider: new AC.ReCaptchaV3Provider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check', e); }
+    try { const AC = await import(V + 'firebase-app-check.js'); AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check', e); }
   }
   const auth = A.getAuth(app);
   let db;

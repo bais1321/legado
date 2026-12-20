@@ -8,5 +8,5 @@ export const firebaseConfig = {
   appId: "1:1009850452679:web:0b3980d4c8dd3dc9ad4ce2"
 };
 export const ADMIN_EMAIL = "baisiquic@gmail.com"; // admin general (el mismo de las reglas)
-// App Check: pega aquí la clave de sitio reCAPTCHA v3 (ver PASOS-CONSOLA.md). Vacío = desactivado.
+// App Check: pega aquí la clave de sitio reCAPTCHA Enterprise (Fraud Defense) (ver PASOS-CONSOLA.md). Vacío = desactivado.
 export const APPCHECK_SITE_KEY = "";
