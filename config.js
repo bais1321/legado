@@ -1,18 +1,20 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, ADMIN_EMAIL, APPCHECK_SITE_KEY } from "./firebase-config.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyA21GQBrHJOmIe6qujfvLO8ekKKVnkFSzA",
-  authDomain: "legado-e7a79.firebaseapp.com",
-  projectId: "legado-e7a79",
-  storageBucket: "legado-e7a79.firebasestorage.app",
-  messagingSenderId: "1009850452679",
-  appId: "1:1009850452679:web:0b3980d4c8dd3dc9ad4ce2"
-};
-
-export const ADMIN_EMAIL = "baisiquic@gmail.com"; // admin general
+export { ADMIN_EMAIL };
 export const app = initializeApp(firebaseConfig);
+if (APPCHECK_SITE_KEY) {
+  try { initializeAppCheck(app, { provider: new ReCaptchaV3Provider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); }
+  catch (e) { console.warn("App Check no se pudo iniciar", e); }
+}
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Guarda los datos en el teléfono: funciona sin internet y gasta menos lecturas del plan gratis
+let _db;
+try { _db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { _db = getFirestore(app); }
+export const db = _db;
 auth.languageCode = "es"; // correos de Firebase en español

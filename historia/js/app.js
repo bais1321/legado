@@ -5,6 +5,7 @@ import { pdf, excel } from './reports.js';
 import * as C from './card.js';
 import * as G from './charts.js';
 import { circulos, alTocar } from '../../circulos.js';
+import { editarMensaje, abrirWA } from '../../editar-mensaje.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -535,7 +536,15 @@ document.addEventListener('click', e => {
     return pintar();
   }
   // WhatsApp: se abre el enlace y se anota el contacto
-  if (d.wa) setTimeout(() => S.cambiar(d.wa, { set: { ultimo: L.hoy() }, historial: [nota('Se abrió WhatsApp para escribirle')] }).catch(fallo), 500);
+  if (d.wa) {
+    e.preventDefault();
+    const u = new URL(t.href), p = S.estado.personas.find(x => x.id === d.wa);
+    editarMensaje(u.searchParams.get('text') || '', p ? p.nombre : '').then(r => {
+      if (!r) return;
+      abrirWA(r, 'https://wa.me' + u.pathname + '?text=' + encodeURIComponent(r.texto));
+      setTimeout(() => S.cambiar(d.wa, { set: { ultimo: L.hoy() }, historial: [nota('Se abrió WhatsApp para escribirle')] }).catch(fallo), 500);
+    });
+  }
 });
 
 // Deslizar a los lados sobre la lista cambia de pestaña

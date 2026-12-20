@@ -309,5 +309,6 @@ a.proxy{color:inherit;text-decoration:none}
 <div id="app">Cargando…</div>
 <div id="toast"></div>
 <script type="module" src="app.js"></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

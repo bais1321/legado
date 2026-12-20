@@ -1,15 +1,5 @@
-// Configuración de Historia familiar
-export const firebaseConfig = {
-  apiKey: "AIzaSyA21GQBrHJOmIe6qujfvLO8ekKKVnkFSzA",
-  authDomain: "legado-e7a79.firebaseapp.com",
-  projectId: "legado-e7a79",
-  storageBucket: "legado-e7a79.firebasestorage.app",
-  messagingSenderId: "1009850452679",
-  appId: "1:1009850452679:web:0b3980d4c8dd3dc9ad4ce2"
-};
-
-// Tu correo de Google (admin general), el mismo de las reglas
-export const ADMIN_EMAIL = "baisiquic@gmail.com";
+// Configuración de Historia familiar (Firebase y correo admin vienen del archivo compartido)
+export { firebaseConfig, ADMIN_EMAIL, APPCHECK_SITE_KEY } from '../../firebase-config.js';
 
 export const NOMBRE_APP = "Legado";
 export const CODIGO_PAIS = "502";      // Guatemala

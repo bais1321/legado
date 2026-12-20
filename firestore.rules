@@ -4,7 +4,11 @@ service cloud.firestore {
     function logueado() { return request.auth != null; }
     function conCorreo() { return logueado() && request.auth.token.email_verified == true; }
     function correo() { return request.auth.token.email.lower(); }
-    function esGeneral() { return conCorreo() && correo() == 'baisiquic@gmail.com'; }
+    // Admin general: tu correo, o cualquiera que tengas en la colección "generales" (respaldo)
+    function esGeneral() {
+      return conCorreo() && (correo() == 'baisiquic@gmail.com'
+        || exists(/databases/$(database)/documents/generales/$(correo())));
+    }
     function esAdmin() { return esGeneral() || (logueado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
     function esConsultor() {
       return conCorreo() && exists(/databases/$(database)/documents/usuarios/$(correo()))
@@ -16,6 +20,10 @@ service cloud.firestore {
       allow create: if logueado() && request.auth.uid == uid && request.resource.data.tipo == 'pendiente'
                     && request.resource.data.email == correo();
       allow update, delete: if esGeneral();
+    }
+    match /generales/{email} {
+      allow read: if conCorreo() && (email == correo() || correo() == 'baisiquic@gmail.com');
+      allow write: if conCorreo() && correo() == 'baisiquic@gmail.com';
     }
     match /admins/{id} {
       allow read: if logueado() && (request.auth.uid == id || esAdmin());
@@ -32,7 +40,7 @@ service cloud.firestore {
       allow update: if esGeneral()
         || (esConsultor() && resource.data.consultor == correo() && resource.data.activo == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-              ['gens', 'meta', 'historial', 'ultimo', 'mes', 'metasCumplidas', 'metasTarde', 'metasVencidas', 'deshacer']));
+              ['gens', 'meta', 'historial', 'ultimo', 'mes', 'metasCumplidas', 'metasTarde', 'metasVencidas', 'metasAvanzo', 'metasNada', 'metasHist', 'deshacer']));
       allow delete: if false;
     }
 

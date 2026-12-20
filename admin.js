@@ -1,3 +1,6 @@
+import { editarMensaje, abrirWA } from "./editar-mensaje.js";
+import { mostrarTutorial, tutorialSiPrimera } from "./tutorial.js";
+import { descargarRespaldo } from "./respaldo.js";
 import { db, auth } from "./config.js";
 import { alTocar } from "./circulos.js";
 import { esArbol, arbolHtml, mensajeArbol, felicitar, completo, MAX, porRevisar, respaldo, cerrarMeta } from "./arbol.js";
@@ -39,6 +42,7 @@ export function renderAdmin(app, S, r, go) {
     if (quiere) pU = onSnapshot(collection(db, "users", quiere, "pasos"), (qs) => { pasos = {}; qs.forEach((d) => (pasos[d.id] = d.data())); draw(); }, () => {});
   }
   draw();
+  if (C.S.admin === "limitado" && !parts[1]) tutorialSiPrimera(C.S.user.uid);
 }
 
 function draw() {
@@ -106,6 +110,7 @@ function vLista() {
     <div class="search"><input id="bus" placeholder="Buscar participante" value="${esc(busq)}"></div><div id="lst">${filas()}</div>`;
   if (gen() && acts.length) h += `<h3 class="sech">Actividad reciente</h3><div class="card" style="text-align:left;padding:8px 16px">${lineaTiempo(acts.slice(0, 4))}</div>`;
   h += `<h3 class="sech">Herramientas</h3><a class="btn sec" href="#/">🏠 Inicio</a><div class="tools">${gen() ? `<button class="btn sec" style="margin:0" onclick="location.hash='#/admin/reportes'">📊 Reportes</button><button class="btn sec" style="margin:0" onclick="location.hash='#/admin/historial'">📋 Actividad</button>` : ""}</div>
+    <button class="btn sec" data-a="tutorial">❓ Cómo se usa</button>${gen() ? '<button class="btn sec" data-a="respaldo">💾 Respaldo de datos</button>' : ""}
     <button class="btn red" data-a="out">Cerrar sesión</button>`;
   C.app.innerHTML = h;
 }
@@ -120,7 +125,9 @@ function btnWA(m, accion, n, texto) {
 // Reserva el envío con una transacción (solo UN admin puede lograrlo) y luego abre WhatsApp
 async function enviarWA(n, tipo, id = uid()) {
   const u = users[id], campo = tipo === "corr" ? "msgCorr" : "msgPaso";
-  const w = window.open("", "_blank"); // se abre ya, dentro del toque del usuario, para que el celular no lo bloquee
+  const ed = await editarMensaje(tipo === "corr" ? msgCorreccion(u, n) : msgPaso(u, n), u.nombre); // el admin puede ajustar el texto
+  if (!ed) return;
+  const w = ed.w; // se abrió dentro del toque del usuario, para que el celular no lo bloquee
   const ref = doc(db, "users", id, "pasos", String(n)), uref = doc(db, "users", id);
   let ya = null;
   try {
@@ -132,8 +139,7 @@ async function enviarWA(n, tipo, id = uid()) {
     });
   } catch (err) { w && w.close(); throw err; }
   if (ya) { w && w.close(); return alert("Este mensaje ya fue enviado por " + (ya.nombre || "otro administrador") + "."); }
-  const url = waLink(u.whatsapp, tipo === "corr" ? msgCorreccion(u, n) : msgPaso(u, n));
-  if (w) w.location.href = url; else location.href = url;
+  abrirWA(ed, waLink(u.whatsapp, ed.texto));
 }
 
 // ---- Ayuda y solicitudes de los participantes ----
@@ -261,6 +267,8 @@ function filasMinis(p, n) {
   }).join("") || '<div class="hint">La persona aún no registra a sus ministrantes.</div>';
 }
 const acciones = {
+  tutorial: () => mostrarTutorial(),
+  async respaldo() { toast("Preparando el respaldo…"); const r = await descargarRespaldo(db); toast(r); },
   async marcar(n) {
     const u = users[uid()], nombrePaso = caminoDe(u.sexo)[n - 1][0];
     if (esMinis(nombrePaso) && !pasos[n]?.llenado) return alert("Esta persona aún no registra a sus ministrantes. Cuando los guarde, te aparecerá el aviso.");
@@ -297,17 +305,22 @@ const acciones = {
   arbDeshacer: (n) => guardaArbol(n, (a) => { a.meta = a.metaAnt ?? null; if (a.metasAnt) a.metas = a.metasAnt; delete a.metaAnt; delete a.metasAnt; }),
   arbSinMeta: (n) => guardaArbol(n, (a) => { respaldo(a); cerrarMeta(a, "quitada"); }),
   arbNota: (n) => { const t = document.getElementById("arbN").value.trim(); if (t) return guardaArbol(n, (a) => a.notas.push({ f: hoy(), t, a: quien() })); },
-  arbWa: (n) => { const u = users[uid()]; window.open(waLink(u.whatsapp, mensajeArbol(u, pasos[n]?.arbol)), "_blank"); },
+  arbWa: async (n) => { const u = users[uid()], ed = await editarMensaje(mensajeArbol(u, pasos[n]?.arbol), u.nombre); if (ed) abrirWA(ed, waLink(u.whatsapp, ed.texto)); },
   arbFelicita: (n) => { const u = users[uid()]; return felicitar(u.nombre, pasos[n]?.arbol, u.sexo === "hombre" ? "Hermano" : "Hermana"); },
   async avisarMin(n, ds) {
     const u = users[uid()], p = pasos[n], k = ds.k, tel = p.ministrantesTel[k], t = u.sexo === "hombre" ? "hermano" : "hermana";
-    window.open(waLink(tel, `Hola, ${t} ${p.datos[k].split(" ")[0]} 👋 Se le asignó a ${u.nombre} para que ${t === "hermano" ? "lo" : "la"} ministre. Su número es +${String(u.whatsapp).replace(/\D/g, "")}. ¡Gracias por servir!`), "_blank");
+    const ed = await editarMensaje(`Hola, ${t} ${p.datos[k].split(" ")[0]} 👋 Se le asignó a ${u.nombre} para que ${t === "hermano" ? "lo" : "la"} ministre. Su número es +${String(u.whatsapp).replace(/\D/g, "")}. ¡Gracias por servir!`, p.datos[k]);
+    if (!ed) return;
+    abrirWA(ed, waLink(tel, ed.texto));
     await setDoc(doc(db, "users", uid(), "pasos", String(n)), { avisos: { [k]: { tel, por: quien() } } }, { merge: true });
   },
   async reavisar(n) { await updateDoc(doc(db, "users", uid(), "pasos", String(n)), { avisos: deleteField() }); },
   wapasoL: (n, ds) => enviarWA(n, "paso", ds.id),
   async ayudawa(n, ds) {
-    const id = ds.id, w = window.open("", "_blank"), ref = doc(db, "users", id);
+    const id = ds.id, ref = doc(db, "users", id);
+    const ed = await editarMensaje(msgAyuda(users[id], users[id].ayuda?.paso, quien()), users[id].nombre);
+    if (!ed) return;
+    const w = ed.w;
     let ya = null, ay = null;
     try {
       await runTransaction(db, async (tx) => {
@@ -319,8 +332,7 @@ const acciones = {
       });
     } catch (err) { w && w.close(); throw err; }
     if (ya) { w && w.close(); return alert(ya.resuelta ? "Esta solicitud ya fue resuelta." : "Esta persona ya está siendo atendida por " + (ya.nombre || "otro administrador") + "."); }
-    const url = waLink(users[id].whatsapp, msgAyuda(users[id], ay.paso, quien()));
-    if (w) w.location.href = url; else location.href = url;
+    abrirWA(ed, waLink(users[id].whatsapp, ed.texto));
   },
   async ayudaok(n, ds) { if (!confirm("¿Marcar esta solicitud de ayuda como resuelta?")) return; await updateDoc(doc(db, "users", ds.id), { ayuda: deleteField() }); toast("Ayuda resuelta"); },
   async ayudalib(n, ds) { if (!confirm("¿Liberar esta solicitud para que otro administrador la atienda?")) return; await updateDoc(doc(db, "users", ds.id), { "ayuda.atiende": deleteField() }); toast("Solicitud liberada"); },

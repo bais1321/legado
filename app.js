@@ -31,9 +31,9 @@ onAuthStateChanged(auth, async (u) => {
   if (uC) uC(); if (uL) uL(); uC = uL = null; S.cuenta = null; S.listo = false;
   S.user = u; S.perfil = null; S.admin = null; S.pasos = {};
   if (u) {
-    const [p, a] = await Promise.all([getDoc(doc(db, "users", u.uid)), getDoc(doc(db, "admins", u.uid))]);
+    const [p, a, gen2] = await Promise.all([getDoc(doc(db, "users", u.uid)), getDoc(doc(db, "admins", u.uid)), getDoc(doc(db, "generales", u.email.toLowerCase())).catch(() => null)]);
     S.perfil = p.exists() ? p.data() : null;
-    const general = u.email.toLowerCase() === ADMIN_EMAIL && u.emailVerified;
+    const general = (u.email.toLowerCase() === ADMIN_EMAIL || !!gen2?.exists()) && u.emailVerified;
     S.admin = general ? "general" : a.exists() ? "limitado" : null;
     const cref = doc(db, "cuentas", u.uid), c = await getDoc(cref);
     S.cuenta = c.exists() ? c.data() : { nombre: nombreNuevo || u.displayName || u.email.split("@")[0], email: u.email.toLowerCase(), tipo: "pendiente" };

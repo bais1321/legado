@@ -1,5 +1,5 @@
 // Guarda los datos en Firebase. Si config.js no está lleno, usa un modo demostración.
-import { firebaseConfig, ADMIN_EMAIL } from './config.js';
+import { firebaseConfig, ADMIN_EMAIL, APPCHECK_SITE_KEY } from './config.js';
 import { hoy, sumarDias } from './logic.js';
 
 export const DEMO = firebaseConfig.apiKey === 'PEGA_AQUI';
@@ -19,18 +19,23 @@ async function firebase(alCambiar, alError) {
   const [{ initializeApp }, A, F] = await Promise.all(
     ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => import(V + f)));
   const app = initializeApp(firebaseConfig);
+  if (APPCHECK_SITE_KEY) {
+    try { const AC = await import(V + 'firebase-app-check.js'); AC.initializeAppCheck(app, { provider: new AC.ReCaptchaV3Provider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check', e); }
+  }
   const auth = A.getAuth(app);
-  const db = F.getFirestore(app);
+  let db;
+  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { db = F.getFirestore(app); }
   const estado = { usuario: null, personas: [], consultores: [], listo: false, rechazo: '' };
   let bajas = [];
 
-  A.onAuthStateChanged(auth, u => {
+  A.onAuthStateChanged(auth, async u => {
     bajas.forEach(f => f()); bajas = [];
     Object.assign(estado, { usuario: null, personas: [], consultores: [], listo: !u });
     if (!u) return location.replace('../');
     estado.rechazo = '';
     const email = u.email.toLowerCase();
-    const admin = email === ADMIN_EMAIL.toLowerCase() && u.emailVerified;
+    let admin = email === ADMIN_EMAIL.toLowerCase() && u.emailVerified;
+    if (!admin && u.emailVerified) { try { admin = (await F.getDoc(F.doc(db, 'generales', email))).exists(); } catch (e) { admin = false; } }
     const rechazar = () => { estado.rechazo = `El correo ${email} no está autorizado.`; location.replace('../'); };
     const fallo = e => { if (e.code === 'permission-denied') rechazar(); else alError(e); };
     const lista = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
