@@ -273,6 +273,14 @@ details summary{cursor:pointer;margin-top:12px;font-weight:600;list-style:none}
 :root{--bg:#121013;--sf:#1e1b20;--ink:#f4f1f2;--mut:#b3aab0;--line:#362f36;--g3:#3a1a21;--t1:#2b171c;--t2:#3a1a22;--gold-d:#ff5a6e;--sh:0 6px 20px #0006}
 .back{color:var(--ink)}.logo{border-radius:28px}.ring{--rt:#362f36;--rb:var(--sf)}
 }
+/* ---------- Revisión de metas (árbol de conversos) ---------- */
+.revision{margin:10px 0;padding:12px;text-align:left;border:2px solid var(--g2);border-radius:14px}
+.revision .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;margin-top:8px}
+.btn.res small{font-size:.7rem;font-weight:700;color:inherit;text-transform:none;letter-spacing:0}
+.btn.res.ok{background:linear-gradient(135deg,#128c4a,#1fae5e);box-shadow:none}
+.btn.res.mid{color:#2a1d00;background:#f0b84a;box-shadow:none}
+.btn.res.nada{color:var(--ink);background:var(--g3);box-shadow:none}
+.btn.res.sug{outline:3px solid var(--g2);outline-offset:2px}
 /* ---------- Contraste en tema oscuro (va al final para que mande) ---------- */
 @media (prefers-color-scheme:dark){
 .pill,.badge{color:#6ee7ac;background:#12301f}

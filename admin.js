@@ -1,6 +1,6 @@
 import { db, auth } from "./config.js";
 import { alTocar } from "./circulos.js";
-import { esArbol, arbolHtml, mensajeArbol, felicitar, completo, MAX } from "./arbol.js";
+import { esArbol, arbolHtml, mensajeArbol, felicitar, completo, MAX, porRevisar, respaldo, cerrarMeta } from "./arbol.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, collectionGroup, doc, onSnapshot, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction, deleteField, arrayUnion, arrayRemove, serverTimestamp, query, orderBy, limit }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -249,7 +249,7 @@ async function pedirTelefonos(datos, previos) {
 }
 
 const guardaArbol = (n, cambia) => {
-  const a = structuredClone({ gens: [0, 0, 0], meta: null, notas: [], ...(pasos[n]?.arbol || {}) });
+  const a = structuredClone({ gens: [0, 0, 0], meta: null, notas: [], metas: [], ...(pasos[n]?.arbol || {}) });
   cambia(a);
   return setDoc(doc(db, "users", uid(), "pasos", String(n)), { arbol: a }, { mergeFields: ["arbol"] });
 };
@@ -280,10 +280,22 @@ const acciones = {
     if (!tels) return;
     await updateDoc(doc(db, "users", uid(), "pasos", String(n)), { ministrantesTel: tels }); toast("WhatsApp guardados");
   },
-  arbGen: (n, ds) => guardaArbol(n, (a) => { const i = +ds.i; a.gens[i] = Math.min(MAX[i], alTocar(a.gens[i], +ds.k)); }),
-  arbMeta: (n, ds) => { const gen = +document.getElementById("arbG").value, s = +ds.s; return guardaArbol(n, (a) => { a.metaAnt = a.meta; a.meta = { gen, fecha: hoy(new Date(Date.now() + s * 7 * 864e5)) }; }); },
-  arbDeshacer: (n) => guardaArbol(n, (a) => { a.meta = a.metaAnt ?? null; delete a.metaAnt; }),
-  arbSinMeta: (n) => guardaArbol(n, (a) => { a.metaAnt = a.meta; a.meta = null; }),
+  arbGen: (n, ds) => guardaArbol(n, (a) => {
+    const i = +ds.i; a.gens[i] = Math.min(MAX[i], alTocar(a.gens[i], +ds.k));
+    if (a.meta && a.gens[a.meta.gen - 1] >= MAX[a.meta.gen - 1]) { respaldo(a); cerrarMeta(a, "cumplio"); } // al completar la generación de la meta, se cierra sola
+  }),
+  arbMeta: (n, ds) => {
+    const gen = +document.getElementById("arbG").value, s = +ds.s;
+    if (porRevisar(pasos[n]?.arbol)) return alert("Primero revisa cómo le fue con la meta anterior.");
+    return guardaArbol(n, (a) => { respaldo(a); if (a.meta) cerrarMeta(a, "reemplazada"); a.meta = { gen, fecha: hoy(new Date(Date.now() + s * 7 * 864e5)), ini: a.gens[gen - 1] }; });
+  },
+  arbRes: (n, ds) => {
+    const a0 = pasos[n]?.arbol, m = a0?.meta; if (!m || !porRevisar(a0)) return;
+    if (ds.r === "cumplio" && a0.gens[m.gen - 1] < MAX[m.gen - 1] && !confirm(`¿Marcar la generación ${m.gen} completa (${MAX[m.gen - 1]} de ${MAX[m.gen - 1]})?`)) return;
+    return guardaArbol(n, (a) => { respaldo(a); if (ds.r === "cumplio") a.gens[m.gen - 1] = MAX[m.gen - 1]; cerrarMeta(a, ds.r); });
+  },
+  arbDeshacer: (n) => guardaArbol(n, (a) => { a.meta = a.metaAnt ?? null; if (a.metasAnt) a.metas = a.metasAnt; delete a.metaAnt; delete a.metasAnt; }),
+  arbSinMeta: (n) => guardaArbol(n, (a) => { respaldo(a); cerrarMeta(a, "quitada"); }),
   arbNota: (n) => { const t = document.getElementById("arbN").value.trim(); if (t) return guardaArbol(n, (a) => a.notas.push({ f: hoy(), t, a: quien() })); },
   arbWa: (n) => { const u = users[uid()]; window.open(waLink(u.whatsapp, mensajeArbol(u, pasos[n]?.arbol)), "_blank"); },
   arbFelicita: (n) => { const u = users[uid()]; return felicitar(u.nombre, pasos[n]?.arbol, u.sexo === "hombre" ? "Hermano" : "Hermana"); },
