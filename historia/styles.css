@@ -92,3 +92,22 @@ details summary{cursor:pointer;margin:12px 0;font-weight:600}
 h2 em,.portada em,.etiqueta,.dato.rojo b,.demo,button.peligro{color:#ff8593}
 .carta.roja .etiqueta{color:#ffe0e4}
 }
+
+/* Pestañas de la lista */
+.pestanas{position:relative;display:flex;gap:8px;overflow-x:auto;margin:0 -12px 12px;padding:2px 12px 6px;scrollbar-width:none;scroll-snap-type:x proximity}
+.pestanas::-webkit-scrollbar{display:none}
+button.pest{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;font-size:.88rem;color:var(--texto);background:var(--carta);border:1px solid var(--borde);box-shadow:none;scroll-snap-align:center}
+button.pest b{padding:1px 8px;font-size:.78rem;color:var(--texto);background:var(--gris);border-radius:99px}
+button.pest.on{color:#fff;background:var(--rojo);border-color:var(--rojo)}
+button.pest.on b{color:#b50d26;background:#fff}
+button.pest.alerta:not(.on) b{color:#fff;background:var(--rojo)}
+.dato.ancho{grid-column:1/-1}
+/* Revisión de metas */
+.revision{margin:10px 0;padding:12px;border:2px solid var(--rojo);border-radius:14px}
+.resultado{display:grid;gap:8px;margin-top:10px}
+button.res{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:54px;font-size:1rem;box-shadow:none}
+button.res small{font-size:.7rem;font-weight:700;opacity:.9}
+button.res.ok{color:#fff;background:#128c4a;border-color:#1fae5e}
+button.res.mid{color:#2a1d00;background:#f0b84a;border-color:#f0b84a}
+button.res.nada{color:var(--texto);background:var(--gris);border-color:var(--borde)}
+button.res.sug{outline:3px solid var(--rojo);outline-offset:2px}
